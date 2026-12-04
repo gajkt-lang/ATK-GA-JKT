@@ -76,6 +76,52 @@
         .watermark-center { left: 50%; transform: translate(-50%, -50%); width: 550px; opacity: 0.04; }
         .watermark-right { right: -140px; }
 
+        /* Animasi Watermark Hari Besar Otomatis Sesuai Kalender */
+        #gel-holiday-watermark-layer {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100vw;
+            height: 100vh;
+            contain: strict;
+            pointer-events: none;
+            z-index: 1;
+            overflow: hidden;
+        }
+        .gel-holiday-particle {
+            position: absolute;
+            top: 0;
+            user-select: none;
+            pointer-events: none;
+            opacity: 0.16;
+            will-change: transform;
+            animation: gelHolidayFall linear infinite;
+            filter: drop-shadow(0 2px 4px rgba(15,23,42,0.08));
+        }
+        @keyframes gelHolidayFall {
+            0% {
+                transform: translate3d(0, -30px, 0) rotate(0deg);
+            }
+            50% {
+                transform: translate3d(20px, 48vh, 0) rotate(180deg);
+            }
+            100% {
+                transform: translate3d(-14px, 95vh, 0) rotate(360deg);
+            }
+        }
+        .gel-holiday-corner-ornament {
+            position: fixed;
+            bottom: 44px;
+            right: 18px;
+            pointer-events: none;
+            z-index: 1;
+            opacity: 0.13;
+            font-size: 96px;
+            line-height: 1;
+            animation: gelLogo 6s ease-in-out infinite;
+        }
+
+
         /* Daftar permintaan dibuat scroll di dalam card agar halaman tidak memanjang. */
         .request-list-scroll {
             max-height: 480px;
@@ -190,6 +236,10 @@
   transform: translateY(-1px);
   box-shadow: 0 5px 14px rgba(0,0,0,.08);
 }
+@keyframes gelMarquee {
+  0% { transform: translateX(45%); }
+  100% { transform: translateX(-100%); }
+}
 @media (prefers-reduced-motion: reduce) {
   .gel-office-animate, .gel-office-title, .gel-office-status, .gel-office-cursor {
     animation: none !important;
@@ -208,15 +258,20 @@
   --gel-navy:#172033;
   --gel-sky:#2563eb;
 }
-html, body{
+html{
   margin:0;
   padding:0;
-  max-width:100%;
-  overflow-x:clip;
-  height:auto;
+  width:100%;
+  overflow-x:hidden;
+  overflow-y:auto;
+  background:#f1f5f9;
 }
 body{
-  position:relative;
+  margin:0;
+  padding:0;
+  width:100%;
+  min-height:100vh;
+  overflow:visible;
   background:
     radial-gradient(900px 500px at 8% 0%, rgba(245,158,11,.13), transparent 60%),
     radial-gradient(800px 500px at 95% 12%, rgba(37,99,235,.09), transparent 62%),
@@ -271,6 +326,7 @@ body::after{
 
 .gel-premium-card{
   position:relative;
+  overflow:hidden;
   transition:transform .28s cubic-bezier(.16,1,.3,1),
              box-shadow .28s ease,border-color .28s ease;
   will-change:transform;
@@ -278,10 +334,10 @@ body::after{
 .gel-premium-card::after{
   content:"";
   position:absolute;
-  top:-80%;left:-45%;
-  width:35%;height:260%;
-  background:linear-gradient(90deg,transparent,rgba(255,255,255,.38),transparent);
-  transform:rotate(18deg) translateX(-160%);
+  top:0;left:-45%;
+  width:35%;height:100%;
+  background:linear-gradient(90deg,transparent,rgba(255,255,255,.35),transparent);
+  transform:skewX(-18deg) translateX(-160%);
   pointer-events:none;
   transition:none;
 }
@@ -442,12 +498,13 @@ body::after{
 </style>
 
 </head>
-<body class="bg-slate-100 font-sans text-slate-800 flex flex-col min-h-screen relative">
+<body class="bg-slate-100 font-sans text-slate-800 flex flex-col min-h-screen">
 
     <!-- 3 Watermark Logo GEL -->
     <img src="https://gelgroup.co.id/images/logo-gel.png" class="watermark-left" alt="Watermark Left GEL" onerror="this.style.display='none';">
     <img src="https://gelgroup.co.id/images/logo-gel.png" class="watermark-center" alt="Watermark Center GEL" onerror="this.style.display='none';">
     <img src="https://gelgroup.co.id/images/logo-gel.png" class="watermark-right" alt="Watermark Right GEL" onerror="this.style.display='none';">
+    <div id="gel-holiday-watermark-layer" aria-hidden="true"></div>
 
     <!-- HEADER BERSIH & CERAH DENGAN LOGO RESMI PT GEL -->
     <header class="bg-white border-b border-slate-200 text-slate-800 shadow-sm sticky top-0 z-50 no-print">
@@ -473,6 +530,9 @@ body::after{
                     <i class="fa-solid fa-wifi mr-1 animate-pulse"></i> Connecting...
                 </span>
 
+                <button id="btn-sound-notif" onclick="toggleManagementSound()" class="hidden px-2.5 py-1.5 rounded-lg text-xs font-bold bg-indigo-100 text-indigo-700 hover:bg-indigo-200 transition-all-custom flex items-center" title="Notifikasi Suara Permintaan Masuk (Khusus 5 Pengelola)">
+                    <i class="fa-solid fa-volume-high mr-1"></i> Suara ON
+                </button>
                 <div id="auth-container" class="ml-2">
                     <button id="btn-auth" onclick="toggleAuth()" class="px-3 py-1.5 rounded-lg text-sm font-bold bg-amber-500 hover:bg-amber-600 text-white transition-all-custom hover:scale-105 shadow flex items-center">
                         <i class="fa-solid fa-lock mr-1.5"></i> Login Pengelola
@@ -482,9 +542,9 @@ body::after{
         </div>
     </header>
 
-    <main class="max-w-7xl mx-auto px-4 py-6 flex-grow w-full relative z-10">
+    <main class="max-w-7xl mx-auto px-4 py-4 flex-grow w-full relative z-10">
         <!-- DASHBOARD TAB -->
-        <section id="tab-dashboard" class="space-y-6 fade-in">
+        <section id="tab-dashboard" class="space-y-4 fade-in">
             <div id="dashboard-banner" class="gel-mine-banner bg-gradient-to-r from-amber-700 to-amber-600 text-white p-6 rounded-2xl shadow-md flex flex-col md:flex-row justify-between items-center transition-all-custom hover:shadow-lg">
                 <div class="gel-mine-scene" aria-hidden="true">
                   <svg viewBox="0 0 680 210" preserveAspectRatio="xMidYMax meet" xmlns="http://www.w3.org/2000/svg">
@@ -539,45 +599,108 @@ body::after{
                 </div>
 
                 <div class="gel-mine-copy">
-                    <span id="banner-tag" class="bg-white/20 text-white text-xs font-semibold px-3 py-1 rounded-full uppercase tracking-wider">Panel Kontrol Resmi GEL</span>
-                    <h2 class="text-2xl font-bold mt-2" id="dash-welcome-title">Selamat Datang di Sistem ATK GA GEL</h2>
-                    <p class="text-amber-100 text-sm mt-1">Sistem Pengendalian Stok, Validasi Permintaan, & Jurnal Mutasi ATK PT Global Energi Lestari.</p>
+                    <div class="flex flex-wrap items-center gap-2">
+                        <span id="banner-tag" class="bg-white/20 text-white text-xs font-semibold px-3 py-1 rounded-full uppercase tracking-wider">Panel Kontrol Resmi GEL</span>
+                        <span id="holiday-event-badge" class="hidden bg-white/25 text-white text-xs font-bold px-3 py-1 rounded-full shadow-xs"></span>
+                    </div>
+                    <div class="mt-2 overflow-hidden">
+                        <h2 class="text-2xl font-bold flex items-center gap-2" id="dash-welcome-title">
+                            <span id="welcome-typing-text" class="gel-office-cursor">Selamat Datang di Sistem ATK GA GEL</span>
+                        </h2>
+                        <div class="mt-1.5 bg-black/20 border border-white/15 rounded-lg px-3 py-1 overflow-hidden">
+                            <div id="welcome-marquee" class="whitespace-nowrap text-xs font-semibold text-amber-100 inline-block" style="animation: gelMarquee 22s linear infinite;">
+                                ✨ Selamat Datang di Portal Manajemen ATK & Stok Opname PT Global Energi Lestari (GEL) • Operasional Real-Time • Data Bulan Berjalan Otomatis Reset & Rekap Bulanan Tersimpan Aman ✨
+                            </div>
+                        </div>
+                    </div>
+                    <p class="text-amber-100 text-xs mt-1.5">Sistem Pengendalian Stok, Validasi Permintaan, & Jurnal Mutasi ATK PT Global Energi Lestari.</p>
                 </div>
-                <div class="gel-mine-access mt-4 md:mt-0 bg-white/10 p-4 rounded-xl backdrop-blur-sm border border-white/20 text-center">
-                    <p class="text-xs text-amber-100 uppercase font-semibold">Status Akses Anda</p>
-                    <p id="auth-status-badge" class="text-base font-bold text-amber-200 mt-1"><i class="fa-solid fa-lock mr-1"></i> Mode Staff (Belum Login Master)</p>
+                <div class="gel-mine-access mt-4 md:mt-0 bg-white/15 p-4 rounded-xl backdrop-blur-sm border border-white/25 text-center shadow-sm">
+                    <div class="flex items-center justify-center gap-2 text-[11px] text-amber-100 font-semibold">
+                        <span id="live-jakarta-clock" class="bg-black/25 px-2.5 py-0.5 rounded-full font-mono">--:-- WIB</span>
+                        <span class="uppercase">Status Akses</span>
+                    </div>
+                    <p id="auth-status-badge" class="text-sm font-bold text-amber-200 mt-1.5"><i class="fa-solid fa-lock mr-1"></i> Mode Staff (Belum Login Master)</p>
+                    <div id="staff-quick-actions" class="mt-2.5 flex items-center justify-center gap-2">
+                        <button type="button" onclick="switchTab('request')" class="bg-white text-amber-800 hover:bg-amber-50 text-xs font-bold px-3 py-1.5 rounded-lg shadow-xs transition-transform active:scale-95">
+                            <i class="fa-solid fa-plus mr-1"></i> Minta ATK
+                        </button>
+                        <button type="button" onclick="openExternalRequestModal()" class="bg-slate-900/75 hover:bg-slate-900 text-white text-xs font-bold px-3 py-1.5 rounded-lg shadow-xs transition-transform active:scale-95">
+                            <i class="fa-solid fa-cart-plus mr-1"></i> Luar Stok
+                        </button>
+                    </div>
                 </div>
             </div>
 
-            <!-- CARD STATISTIK UTAMA -->
-            <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
-                <div class="bg-white border border-slate-200 p-4 rounded-xl shadow-sm flex items-center justify-between transition-all-custom hover:-translate-y-1 hover:shadow-md">
+            <!-- FILTER PERIODE BULAN & TAHUN (OTOMATIS RESET TIAP GANTI BULAN, DATA LAMA TETAP BISA DITARIK) -->
+            <div class="bg-white border border-slate-200 rounded-xl shadow-xs p-3.5 flex flex-wrap items-center justify-between gap-3">
+                <div class="flex items-center gap-2">
+                    <span class="bg-amber-100 text-amber-800 p-2 rounded-lg text-xs font-bold"><i class="fa-solid fa-calendar-days mr-1"></i> Periode Aktif</span>
                     <div>
-                        <p class="text-xs text-slate-500 font-medium">Total Jenis ATK</p>
-                        <h3 class="text-2xl font-bold text-slate-800" id="stat-total-jenis">124</h3>
+                        <p class="text-xs font-bold text-slate-700" id="active-period-label">Bulan Berjalan</p>
+                        <p class="text-[11px] text-slate-500">Data permintaan otomatis mulai dari 0 setiap pergantian bulan. Pilih bulan lama untuk tarik data.</p>
                     </div>
-                    <div class="bg-amber-100 text-amber-700 p-3 rounded-lg"><i class="fa-solid fa-box text-xl"></i></div>
                 </div>
-                <div class="bg-white border border-slate-200 p-4 rounded-xl shadow-sm flex items-center justify-between transition-all-custom hover:-translate-y-1 hover:shadow-md">
-                    <div>
-                        <p class="text-xs text-slate-500 font-medium">Total Permintaan Masuk</p>
-                        <h3 class="text-2xl font-bold text-blue-600" id="stat-total-req">0</h3>
-                    </div>
-                    <div class="bg-blue-100 text-blue-600 p-3 rounded-lg"><i class="fa-solid fa-file-invoice text-xl"></i></div>
+                <div class="flex flex-wrap items-center gap-2">
+                    <select id="global-period-month" class="bg-slate-50 border border-slate-300 text-slate-800 rounded-lg px-3 py-1.5 text-xs font-semibold focus:ring-2 focus:ring-amber-500" onchange="onGlobalPeriodChange()">
+                        <option value="01">Januari</option>
+                        <option value="02">Februari</option>
+                        <option value="03">Maret</option>
+                        <option value="04">April</option>
+                        <option value="05">Mei</option>
+                        <option value="06">Juni</option>
+                        <option value="07">Juli</option>
+                        <option value="08">Agustus</option>
+                        <option value="09">September</option>
+                        <option value="10">Oktober</option>
+                        <option value="11">November</option>
+                        <option value="12">Desember</option>
+                        <option value="ALL">Semua Bulan (Rekap Tahunan)</option>
+                    </select>
+                    <select id="global-period-year" class="bg-slate-50 border border-slate-300 text-slate-800 rounded-lg px-3 py-1.5 text-xs font-semibold focus:ring-2 focus:ring-amber-500" onchange="onGlobalPeriodChange()">
+                    </select>
+                    <button type="button" onclick="resetToCurrentMonthPeriod()" class="bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold px-3 py-1.5 rounded-lg shadow-xs" title="Kembali ke bulan berjalan saat ini">
+                        <i class="fa-solid fa-clock-rotate-left mr-1"></i> Bulan Ini
+                    </button>
+                    <button type="button" onclick="exportPeriodRecapExcel()" class="bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold px-3 py-1.5 rounded-lg shadow-xs" title="Tarik data laporan bulan terpilih ke Excel">
+                        <i class="fa-solid fa-file-excel mr-1"></i> Tarik Data Periode
+                    </button>
                 </div>
-                <div class="bg-white border border-slate-200 p-4 rounded-xl shadow-sm flex items-center justify-between transition-all-custom hover:-translate-y-1 hover:shadow-md">
+            </div>
+
+            <!-- CARD STATISTIK UTAMA (INTERAKTIF — KLIK UNTUK LANGSUNG BUKA DETAIL) -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4">
+                <div onclick="if(isManagementUser()){switchTab('master');}else{switchTab('request');}" class="cursor-pointer group bg-white border border-slate-200 hover:border-amber-400 p-4 rounded-xl shadow-sm flex items-center justify-between transition-all-custom hover:-translate-y-1 hover:shadow-md">
                     <div>
-                        <p class="text-xs text-slate-500 font-medium">Selesai (DONE)</p>
-                        <h3 class="text-2xl font-bold text-emerald-600" id="stat-total-done">0</h3>
+                        <p class="text-xs text-slate-500 font-medium group-hover:text-amber-700 transition-colors">Total Jenis ATK <i class="fa-solid fa-arrow-up-right-from-square text-[10px] opacity-0 group-hover:opacity-100 transition-opacity ml-0.5"></i></p>
+                        <h3 class="text-2xl font-bold text-slate-800 mt-0.5" id="stat-total-jenis">124</h3>
+                        <p class="text-[10px] text-slate-400 mt-0.5">Klik untuk lihat katalog</p>
                     </div>
-                    <div class="bg-emerald-100 text-emerald-600 p-3 rounded-lg"><i class="fa-solid fa-circle-check text-xl"></i></div>
+                    <div class="bg-amber-100 text-amber-700 p-3 rounded-xl group-hover:scale-110 transition-transform"><i class="fa-solid fa-box text-xl"></i></div>
                 </div>
-                <div class="bg-white border border-slate-200 p-4 rounded-xl shadow-sm flex items-center justify-between transition-all-custom hover:-translate-y-1 hover:shadow-md">
+                <div onclick="openFilteredRequestsView('')" class="cursor-pointer group bg-white border border-slate-200 hover:border-blue-400 p-4 rounded-xl shadow-sm flex items-center justify-between transition-all-custom hover:-translate-y-1 hover:shadow-md">
                     <div>
-                        <p class="text-xs text-slate-500 font-medium">Pending / Proses</p>
-                        <h3 class="text-2xl font-bold text-amber-600" id="stat-total-pending">0</h3>
+                        <p class="text-xs text-slate-500 font-medium group-hover:text-blue-700 transition-colors">Total Permintaan Masuk <i class="fa-solid fa-arrow-up-right-from-square text-[10px] opacity-0 group-hover:opacity-100 transition-opacity ml-0.5"></i></p>
+                        <h3 class="text-2xl font-bold text-blue-600 mt-0.5" id="stat-total-req">0</h3>
+                        <p class="text-[10px] text-slate-400 mt-0.5">Klik untuk lihat semua</p>
                     </div>
-                    <div class="bg-amber-100 text-amber-600 p-3 rounded-lg"><i class="fa-solid fa-clock text-xl"></i></div>
+                    <div class="bg-blue-100 text-blue-600 p-3 rounded-xl group-hover:scale-110 transition-transform"><i class="fa-solid fa-file-invoice text-xl"></i></div>
+                </div>
+                <div onclick="openFilteredRequestsView('DONE')" class="cursor-pointer group bg-white border border-slate-200 hover:border-emerald-400 p-4 rounded-xl shadow-sm flex items-center justify-between transition-all-custom hover:-translate-y-1 hover:shadow-md">
+                    <div>
+                        <p class="text-xs text-slate-500 font-medium group-hover:text-emerald-700 transition-colors">Selesai (DONE) <i class="fa-solid fa-arrow-up-right-from-square text-[10px] opacity-0 group-hover:opacity-100 transition-opacity ml-0.5"></i></p>
+                        <h3 class="text-2xl font-bold text-emerald-600 mt-0.5" id="stat-total-done">0</h3>
+                        <p class="text-[10px] text-slate-400 mt-0.5">Klik untuk filter Done</p>
+                    </div>
+                    <div class="bg-emerald-100 text-emerald-600 p-3 rounded-xl group-hover:scale-110 transition-transform"><i class="fa-solid fa-circle-check text-xl"></i></div>
+                </div>
+                <div onclick="openFilteredRequestsView('PENDING')" class="cursor-pointer group bg-white border border-slate-200 hover:border-amber-500 p-4 rounded-xl shadow-sm flex items-center justify-between transition-all-custom hover:-translate-y-1 hover:shadow-md">
+                    <div>
+                        <p class="text-xs text-slate-500 font-medium group-hover:text-amber-700 transition-colors">Pending / Proses <i class="fa-solid fa-arrow-up-right-from-square text-[10px] opacity-0 group-hover:opacity-100 transition-opacity ml-0.5"></i></p>
+                        <h3 class="text-2xl font-bold text-amber-600 mt-0.5" id="stat-total-pending">0</h3>
+                        <p class="text-[10px] text-slate-400 mt-0.5">Klik untuk proses cepat</p>
+                    </div>
+                    <div class="bg-amber-100 text-amber-600 p-3 rounded-xl group-hover:scale-110 transition-transform"><i class="fa-solid fa-clock text-xl"></i></div>
                 </div>
             </div>
 
@@ -590,7 +713,7 @@ body::after{
                         </h3>
                         <p class="text-xs text-slate-500 mb-4">Grafik otomatis menyesuaikan dengan data permintaan masuk.</p>
                     </div>
-                    <div class="h-64 relative flex items-center justify-center">
+                    <div class="h-52 relative flex items-center justify-center">
                         <canvas id="chartDeptUsage"></canvas>
                     </div>
                 </div>
@@ -602,7 +725,7 @@ body::after{
                         </h3>
                         <p class="text-xs text-slate-500 mb-4">Perbandingan status Done, Process, Pending, Rejected, & Cancelled.</p>
                     </div>
-                    <div class="h-48 relative flex items-center justify-center">
+                    <div class="h-40 relative flex items-center justify-center">
                         <canvas id="chartStatusPie"></canvas>
                     </div>
                     <div class="mt-4 pt-3 border-t border-slate-100">
@@ -617,7 +740,7 @@ body::after{
             <!-- TABEL AKTIVITAS TERBARU -->
             <div class="bg-white border border-slate-200 rounded-xl shadow-sm p-5">
                 <h3 class="text-md font-bold text-slate-800 mb-3"><i class="fa-solid fa-clock-rotate-left mr-2 text-amber-600"></i>Aktivitas Permintaan Hari Ini & Pending Sebelumnya</h3>
-                <div class="overflow-x-auto overflow-y-auto max-h-[340px] rounded-lg">
+                <div class="overflow-x-auto overflow-y-auto max-h-[240px] rounded-lg">
                     <table class="w-full text-left text-sm">
                         <thead class="bg-slate-50 text-slate-600 uppercase text-xs border-b border-slate-200 sticky top-0 z-10">
                             <tr>
@@ -721,6 +844,10 @@ body::after{
                             <i class="fa-solid fa-magnifying-glass absolute left-3 top-2.5 text-slate-400 text-xs"></i>
                             <input type="text" id="search-requests" placeholder="Cari REF ID, nama peminta, departemen, atau barang..." class="w-full bg-white border border-slate-300 text-slate-800 rounded-lg pl-8 pr-3 py-1.5 text-xs focus:ring-2 focus:ring-amber-500" oninput="renderRequestsTable()">
                         </div>
+                        <select id="filter-request-period" class="bg-white border border-slate-300 text-slate-800 rounded-lg px-2.5 py-1.5 text-xs font-semibold" onchange="renderRequestsTable()">
+                            <option value="CURRENT_PERIOD">Sesuai Periode Bulan Dipilih</option>
+                            <option value="ALL">Semua Riwayat (Lintas Bulan)</option>
+                        </select>
                         <select id="filter-request-status" class="bg-white border border-slate-300 text-slate-800 rounded-lg px-2.5 py-1.5 text-xs" onchange="renderRequestsTable()">
                             <option value="">Semua Status</option>
                             <option value="PENDING">Pending</option>
@@ -891,7 +1018,7 @@ body::after{
         </section>
     </main>
 
-    <footer class="bg-white border-t border-slate-200 text-slate-500 py-4 text-xs text-center mt-auto no-print relative z-10">
+    <footer class="bg-white border-t border-slate-200 text-slate-500 py-3 text-xs text-center mt-auto no-print relative z-10">
         <p>&copy; 2026 PT Global Energi Lestari (GEL) — All Rights Reserved.</p>
         <p class="text-amber-600 font-semibold mt-1">Created & Developed by Charles Billy Sirait - GA GEL</p>
     </footer>
@@ -1096,6 +1223,392 @@ body::after{
         let chartStatus = null;
         let isCloudSynced = false;
         let sbRealtimeChannel = null;
+        let soundNotifEnabled = localStorage.getItem('gel_sound_notif') !== 'false';
+        let knownRequestIds = new Set();
+        let initialRequestsLoaded = false;
+
+        const MONTH_NAMES_ID = {
+            '01': 'Januari', '02': 'Februari', '03': 'Maret', '04': 'April',
+            '05': 'Mei', '06': 'Juni', '07': 'Juli', '08': 'Agustus',
+            '09': 'September', '10': 'Oktober', '11': 'November', '12': 'Desember'
+        };
+
+        function getCurrentYearMonth() {
+            const d = new Date();
+            return {
+                year: String(d.getFullYear()),
+                month: String(d.getMonth() + 1).padStart(2, '0')
+            };
+        }
+
+        function getSelectedPeriod() {
+            const cur = getCurrentYearMonth();
+            const mEl = document.getElementById('global-period-month');
+            const yEl = document.getElementById('global-period-year');
+            return {
+                month: mEl ? mEl.value : cur.month,
+                year: yEl && yEl.value ? yEl.value : cur.year
+            };
+        }
+
+        function matchesSelectedPeriod(dateStr) {
+            if (!dateStr) return false;
+            const { month, year } = getSelectedPeriod();
+            const parts = String(dateStr).split('-'); // YYYY-MM-DD
+            if (parts.length < 2) return false;
+            if (year !== 'ALL' && parts[0] !== year) return false;
+            if (month !== 'ALL' && parts[1] !== month) return false;
+            return true;
+        }
+
+        function matchesLedgerPeriod(timestampStr, month, year) {
+            if (!timestampStr) return false;
+            // Format id-ID: DD/MM/YYYY, HH.MM.SS or DD/MM/YYYY HH:MM:SS
+            const datePart = String(timestampStr).split(',')[0].trim().split(' ')[0];
+            const parts = datePart.split('/');
+            if (parts.length === 3) {
+                const m = parts[1].padStart(2, '0');
+                const y = parts[2].trim();
+                if (year && year !== 'ALL' && y !== year) return false;
+                if (month && month !== 'ALL' && m !== month) return false;
+                return true;
+            }
+            return true;
+        }
+
+        function updatePeriodLabelUI() {
+            const { month, year } = getSelectedPeriod();
+            const cur = getCurrentYearMonth();
+            const labelEl = document.getElementById('active-period-label');
+            if (!labelEl) return;
+            const mName = month === 'ALL' ? 'Semua Bulan' : (MONTH_NAMES_ID[month] || month);
+            const isCurrent = (month === cur.month && year === cur.year);
+            labelEl.innerHTML = isCurrent
+                ? `${mName} ${year} <span class="ml-1.5 px-2 py-0.5 text-[10px] bg-emerald-100 text-emerald-700 rounded-full">Bulan Berjalan (Aktif)</span>`
+                : `${mName} ${year} <span class="ml-1.5 px-2 py-0.5 text-[10px] bg-amber-100 text-amber-800 rounded-full">Arsip / Tarik Data</span>`;
+        }
+
+        function onGlobalPeriodChange() {
+            const { month, year } = getSelectedPeriod();
+            const ledgerMonth = document.getElementById('filter-month');
+            const ledgerYear = document.getElementById('filter-year');
+            if (ledgerMonth) ledgerMonth.value = (month === 'ALL' ? '' : month);
+            if (ledgerYear && year !== 'ALL') ledgerYear.value = year;
+            updatePeriodLabelUI();
+            renderDashboardStats();
+            renderCharts();
+            renderRequestsTable();
+            if (!document.getElementById('tab-master')?.classList.contains('hidden')) renderMasterTable();
+            if (!document.getElementById('tab-ledger')?.classList.contains('hidden')) renderLedgerTable();
+        }
+
+        function resetToCurrentMonthPeriod() {
+            const cur = getCurrentYearMonth();
+            const mEl = document.getElementById('global-period-month');
+            const yEl = document.getElementById('global-period-year');
+            if (mEl) mEl.value = cur.month;
+            if (yEl) yEl.value = cur.year;
+            onGlobalPeriodChange();
+        }
+
+        // SUARA NOTIFIKASI UNTUK 5 PENGELOLA (Charles, Mr. Tony, Matthew, Eliza, Eunike)
+        function playNewRequestSoundAlert(reqItem) {
+            if (!isManagementUser() || !soundNotifEnabled) return;
+            try {
+                const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                if (AudioCtx) {
+                    const ctx = new AudioCtx();
+                    const now = ctx.currentTime;
+                    [587.33, 880, 1174.66].forEach((freq, idx) => {
+                        const osc = ctx.createOscillator();
+                        const gain = ctx.createGain();
+                        osc.type = 'sine';
+                        osc.frequency.setValueAtTime(freq, now + idx * 0.14);
+                        gain.gain.setValueAtTime(0.001, now + idx * 0.14);
+                        gain.gain.exponentialRampToValueAtTime(0.22, now + idx * 0.14 + 0.03);
+                        gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.14 + 0.35);
+                        osc.connect(gain);
+                        gain.connect(ctx.destination);
+                        osc.start(now + idx * 0.14);
+                        osc.stop(now + idx * 0.14 + 0.38);
+                    });
+                }
+                if ('speechSynthesis' in window && reqItem) {
+                    window.speechSynthesis.cancel();
+                    const utter = new SpeechSynthesisUtterance(
+                        `Permintaan ATK baru dari ${reqItem.name || 'Staff'}, departemen ${reqItem.dept || ''}, barang ${reqItem.itemName || ''}`
+                    );
+                    utter.lang = 'id-ID';
+                    utter.rate = 1.05;
+                    window.speechSynthesis.speak(utter);
+                }
+            } catch (e) {
+                console.warn('Audio alert blocked until user interaction:', e);
+            }
+        }
+
+        function toggleManagementSound() {
+            soundNotifEnabled = !soundNotifEnabled;
+            localStorage.setItem('gel_sound_notif', soundNotifEnabled ? 'true' : 'false');
+            updateSoundButtonUI();
+            const quickStaffEl = document.getElementById('staff-quick-actions');
+            if (quickStaffEl) quickStaffEl.classList.toggle('hidden', isManagementUser());
+            if (soundNotifEnabled) {
+                playNewRequestSoundAlert({ name: 'Sistem', dept: 'GA', itemName: 'Notifikasi suara aktif' });
+            }
+        }
+
+        function updateSoundButtonUI() {
+            const btn = document.getElementById('btn-sound-notif');
+            if (!btn) return;
+            btn.classList.toggle('hidden', !isManagementUser());
+            if (soundNotifEnabled) {
+                btn.className = 'px-2.5 py-1.5 rounded-lg text-xs font-bold bg-indigo-100 text-indigo-700 hover:bg-indigo-200 transition-all-custom flex items-center';
+                btn.innerHTML = '<i class="fa-solid fa-volume-high mr-1"></i> Suara ON';
+            } else {
+                btn.className = 'px-2.5 py-1.5 rounded-lg text-xs font-bold bg-slate-200 text-slate-600 hover:bg-slate-300 transition-all-custom flex items-center';
+                btn.innerHTML = '<i class="fa-solid fa-volume-xmark mr-1"></i> Suara OFF';
+            }
+        }
+
+
+        // ENGINE HARI BESAR NASIONAL & MUSIMAN OTOMATIS BERDASARKAN KALENDER
+        const GEL_HOLIDAY_THEMES = {
+            NATAL: {
+                id: 'NATAL',
+                name: 'Natal & Damai Sejahtera',
+                badge: '🎄 Edisi Natal',
+                marquee: '🎄 Selamat Hari Natal & Damai Sejahtera untuk Seluruh Keluarga Besar PT Global Energi Lestari (GEL) • Semoga Kasih & Sukacita Menyertai Kita Semua ❄️✨',
+                typing: 'Selamat Hari Natal — PT Global Energi Lestari',
+                icons: ['❄️', '🎄', '✨', '🔔', '🎁', '⭐'],
+                corner: '🎄'
+            },
+            TAHUN_BARU: {
+                id: 'TAHUN_BARU',
+                name: 'Tahun Baru',
+                badge: '🎆 Edisi Tahun Baru',
+                marquee: '🎆 Selamat Tahun Baru! Semoga Tahun Ini Membawa Kesuksesan, Kesehatan & Semangat Baru bagi Seluruh Tim PT Global Energi Lestari (GEL) 🎉✨',
+                typing: 'Selamat Tahun Baru — PT Global Energi Lestari',
+                icons: ['🎆', '✨', '🎉', '🌟', '🎊'],
+                corner: '🎆'
+            },
+            IMLEK: {
+                id: 'IMLEK',
+                name: 'Tahun Baru Imlek',
+                badge: '🏮 Edisi Imlek',
+                marquee: '🏮 Gong Xi Fa Cai! Selamat Tahun Baru Imlek untuk Seluruh Rekan PT Global Energi Lestari (GEL) • Semoga Keberuntungan & Kemakmuran Selalu Menyertai 🧧🌸',
+                typing: 'Gong Xi Fa Cai — PT Global Energi Lestari',
+                icons: ['🏮', '🧧', '🌸', '✨', '🪙'],
+                corner: '🏮'
+            },
+            RAMADHAN_IDUL_FITRI: {
+                id: 'RAMADHAN_IDUL_FITRI',
+                name: 'Ramadhan & Idul Fitri',
+                badge: '🕌 Edisi Ramadhan & Idul Fitri',
+                marquee: '🕌 Marhaban Ya Ramadhan & Selamat Hari Raya Idul Fitri • Mohon Maaf Lahir dan Batin dari Keluarga Besar PT Global Energi Lestari (GEL) 🌙✨',
+                typing: 'Selamat Idul Fitri — PT Global Energi Lestari',
+                icons: ['🌙', '✨', '🕌', '⭐', '🌿'],
+                corner: '🕌'
+            },
+            IDUL_ADHA: {
+                id: 'IDUL_ADHA',
+                name: 'Idul Adha',
+                badge: '🌙 Edisi Idul Adha',
+                marquee: '🌙 Selamat Hari Raya Idul Adha • Semoga Semangat Keikhlasan & Kebersamaan Selalu Mengiringi Keluarga Besar PT Global Energi Lestari (GEL) ✨🕌',
+                typing: 'Selamat Idul Adha — PT Global Energi Lestari',
+                icons: ['🌙', '✨', '🕌', '⭐'],
+                corner: '🌙'
+            },
+            KEMERDEKAAN: {
+                id: 'KEMERDEKAAN',
+                name: 'Hari Kemerdekaan RI',
+                badge: '🇮🇩 Dirgahayu RI',
+                marquee: '🇮🇩 Dirgahayu Republik Indonesia! Terus Melaju untuk Indonesia Maju bersama PT Global Energi Lestari (GEL) 🎆✨',
+                typing: 'Dirgahayu Republik Indonesia — PT GEL',
+                icons: ['🇮🇩', '✨', '🎆', '⭐', '🎖️'],
+                corner: '🇮🇩'
+            },
+            PANCASILA: {
+                id: 'PANCASILA',
+                name: 'Hari Lahir Pancasila',
+                badge: '🇮🇩 Hari Lahir Pancasila',
+                marquee: '🇮🇩 Selamat Memperingati Hari Lahir Pancasila • Bersatu, Berbagi, Berprestasi di PT Global Energi Lestari (GEL) ✨',
+                typing: 'Selamat Hari Lahir Pancasila — PT GEL',
+                icons: ['🇮🇩', '✨', '⭐'],
+                corner: '🇮🇩'
+            },
+            BATIK: {
+                id: 'BATIK',
+                name: 'Hari Batik Nasional',
+                badge: '✨ Hari Batik Nasional',
+                marquee: '✨ Selamat Hari Batik Nasional • Bangga Berbudaya Indonesia bersama PT Global Energi Lestari (GEL) 🌺✨',
+                typing: 'Selamat Hari Batik Nasional — PT GEL',
+                icons: ['🌺', '✨', '🍂'],
+                corner: '🌺'
+            },
+            PAHLAWAN: {
+                id: 'PAHLAWAN',
+                name: 'Hari Pahlawan',
+                badge: '🇮🇩 Hari Pahlawan',
+                marquee: '🇮🇩 Selamat Hari Pahlawan • Semangat Pahlawan di Dadaku, Berkarya untuk PT Global Energi Lestari (GEL) ✨',
+                typing: 'Selamat Hari Pahlawan — PT GEL',
+                icons: ['🇮🇩', '⭐', '✨'],
+                corner: '🇮🇩'
+            }
+        };
+
+        function detectCurrentHolidayTheme(dateObj = new Date()) {
+            const y = dateObj.getFullYear();
+            const m = dateObj.getMonth() + 1; // 1-12
+            const d = dateObj.getDate();
+            const mmdd = `${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+            const ymd = `${y}-${mmdd}`;
+
+            // 1. Natal (1 - 26 Desember)
+            if (m === 12 && d >= 1 && d <= 26) return GEL_HOLIDAY_THEMES.NATAL;
+            // 2. Tahun Baru (27 Des - 7 Jan)
+            if ((m === 12 && d >= 27) || (m === 1 && d <= 7)) return GEL_HOLIDAY_THEMES.TAHUN_BARU;
+            // 3. Kemerdekaan RI (1 - 20 Agustus)
+            if (m === 8 && d >= 1 && d <= 20) return GEL_HOLIDAY_THEMES.KEMERDEKAAN;
+            // 4. Hari Lahir Pancasila (1 Juni)
+            if (mmdd === '06-01') return GEL_HOLIDAY_THEMES.PANCASILA;
+            // 5. Hari Batik Nasional (2 Oktober)
+            if (mmdd === '10-02') return GEL_HOLIDAY_THEMES.BATIK;
+            // 6. Hari Pahlawan (10 November)
+            if (mmdd === '11-10') return GEL_HOLIDAY_THEMES.PAHLAWAN;
+
+            // 7. Kalender Imlek (2026 - 2032, muncul H-7 s/d H+3)
+            const imlekDates = {
+                2026: '2026-02-17', 2027: '2027-02-06', 2028: '2028-01-26',
+                2029: '2029-02-13', 2030: '2030-02-03', 2031: '2031-01-23', 2032: '2032-02-11'
+            };
+            if (imlekDates[y]) {
+                const diff = (new Date(ymd) - new Date(imlekDates[y])) / 86400000;
+                if (diff >= -7 && diff <= 3) return GEL_HOLIDAY_THEMES.IMLEK;
+            }
+
+            // 8. Kalender Idul Fitri (2026 - 2032, muncul H-10 s/d H+5)
+            const idulFitriDates = {
+                2026: '2026-03-20', 2027: '2027-03-10', 2028: '2028-02-27',
+                2029: '2029-02-15', 2030: '2030-02-05', 2031: '2031-01-25', 2032: '2032-01-14'
+            };
+            if (idulFitriDates[y]) {
+                const diff = (new Date(ymd) - new Date(idulFitriDates[y])) / 86400000;
+                if (diff >= -10 && diff <= 5) return GEL_HOLIDAY_THEMES.RAMADHAN_IDUL_FITRI;
+            }
+
+            // 9. Kalender Idul Adha (2026 - 2032, muncul H-3 s/d H+2)
+            const idulAdhaDates = {
+                2026: '2026-05-27', 2027: '2027-05-16', 2028: '2028-05-05',
+                2029: '2029-04-24', 2030: '2030-04-13', 2031: '2031-04-02', 2032: '2032-03-22'
+            };
+            if (idulAdhaDates[y]) {
+                const diff = (new Date(ymd) - new Date(idulAdhaDates[y])) / 86400000;
+                if (diff >= -3 && diff <= 2) return GEL_HOLIDAY_THEMES.IDUL_ADHA;
+            }
+
+            return null;
+        }
+
+        function applyHolidayWatermarkTheme(overrideThemeId = null) {
+            const layer = document.getElementById('gel-holiday-watermark-layer');
+            const badge = document.getElementById('holiday-event-badge');
+            const marquee = document.getElementById('welcome-marquee');
+            if (!layer) return;
+
+            const theme = overrideThemeId
+                ? (GEL_HOLIDAY_THEMES[overrideThemeId] || null)
+                : detectCurrentHolidayTheme(new Date());
+
+            window.activeHolidayTheme = theme;
+            layer.innerHTML = '';
+
+            if (!theme) {
+                if (badge) badge.classList.add('hidden');
+                return;
+            }
+
+            if (badge) {
+                badge.textContent = theme.badge;
+                badge.classList.remove('hidden');
+            }
+            if (marquee) {
+                marquee.textContent = theme.marquee;
+            }
+
+            // Buat 14 partikel watermark halus yang melayang lembut di latar belakang tanpa mengganggu klik
+            const count = 14;
+            for (let i = 0; i < count; i++) {
+                const span = document.createElement('span');
+                span.className = 'gel-holiday-particle';
+                span.textContent = theme.icons[i % theme.icons.length];
+                const leftPct = (i * (100 / count)) + (Math.random() * 4);
+                const sizePx = 18 + (i % 4) * 7;
+                const durationSec = 14 + (i % 5) * 3.5;
+                const delaySec = -(i * 2.1);
+                span.style.left = `${Math.min(96, leftPct)}%`;
+                span.style.fontSize = `${sizePx}px`;
+                span.style.animationDuration = `${durationSec}s`;
+                span.style.animationDelay = `${delaySec}s`;
+                layer.appendChild(span);
+            }
+
+            // Ornamen watermark besar di sudut kanan bawah
+            const corner = document.createElement('div');
+            corner.className = 'gel-holiday-corner-ornament';
+            corner.textContent = theme.corner;
+            layer.appendChild(corner);
+        }
+
+        // ANIMASI TEKS SELAMAT DATANG BERGERAK
+        function openFilteredRequestsView(statusVal) {
+            switchTab('request');
+            const statusEl = document.getElementById('filter-request-status');
+            if (statusEl) {
+                statusEl.value = statusVal || '';
+                renderRequestsTable();
+            }
+        }
+
+        function updateLiveClockBadge() {
+            const el = document.getElementById('live-jakarta-clock');
+            if (!el) return;
+            const now = new Date();
+            el.textContent = now.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }) + ' WIB';
+        }
+
+        function startWelcomeTypingAnimation() {
+            applyHolidayWatermarkTheme();
+            updateLiveClockBadge();
+            if (!window.gelClockTimer) {
+                window.gelClockTimer = setInterval(updateLiveClockBadge, 15000);
+            }
+            const el = document.getElementById('welcome-typing-text');
+            if (!el || window.gelWelcomeTypingStarted) return;
+            window.gelWelcomeTypingStarted = true;
+            const phrases = [
+                ...(window.activeHolidayTheme ? [window.activeHolidayTheme.typing] : []),
+                'Selamat Datang di Sistem ATK GA GEL',
+                'Kontrol Stok Real-Time PT Global Energi Lestari',
+                'Pelayanan Cepat, Transparan & Akurat'
+            ];
+            let pIdx = 0, cIdx = phrases[0].length, deleting = false;
+            setInterval(() => {
+                const current = phrases[pIdx];
+                if (!deleting) {
+                    cIdx++;
+                    el.textContent = current.slice(0, cIdx);
+                    if (cIdx >= current.length + 18) deleting = true;
+                } else {
+                    cIdx--;
+                    el.textContent = current.slice(0, Math.max(0, cIdx));
+                    if (cIdx <= 0) {
+                        deleting = false;
+                        pIdx = (pIdx + 1) % phrases.length;
+                    }
+                }
+            }, 85);
+        }
 
         const Toast = Swal.mixin({
             toast: true,
@@ -1116,9 +1629,10 @@ body::after{
         };
 
         window.onload = async function() {
-            populateDropdowns();
-            renderAll();
             initFilterYears();
+            populateDropdowns();
+            startWelcomeTypingAnimation();
+            renderAll();
             if (window.sb) {
                 const { data } = await window.sb.auth.getSession();
                 const user = data?.session?.user || null;
@@ -1314,6 +1828,8 @@ body::after{
                 if (!resReq.error && Array.isArray(resReq.data)) {
                     requestsList = resReq.data.map(mapDbRequest)
                         .sort((a,b) => String(b.date || '').localeCompare(String(a.date || '')) || String(b.time || '').localeCompare(String(a.time || '')));
+                    requestsList.forEach(r => knownRequestIds.add(r.id));
+                    initialRequestsLoaded = true;
                     publicActivityList = requestsList;
                     localStorage.setItem('gel_requests_list', JSON.stringify(requestsList));
                 }
@@ -1353,9 +1869,17 @@ body::after{
                 .on('postgres_changes', { event: '*', schema: 'public', table: 'requests' }, (payload) => {
                     if (payload.eventType === 'INSERT' || payload.eventType === 'UPDATE') {
                         const mapped = mapDbRequest(payload.new);
+                        const isBrandNew = payload.eventType === 'INSERT' && !knownRequestIds.has(mapped.id);
+                        knownRequestIds.add(mapped.id);
                         const idx = requestsList.findIndex(r => r.id === mapped.id);
                         if (idx >= 0) requestsList[idx] = mapped;
                         else requestsList.unshift(mapped);
+                        if (isBrandNew && initialRequestsLoaded && mapped.status === 'PENDING') {
+                            playNewRequestSoundAlert(mapped);
+                            if (isManagementUser()) {
+                                Toast.fire({ icon: 'info', title: `Permintaan Baru: ${mapped.name} (${mapped.dept})` });
+                            }
+                        }
                     } else if (payload.eventType === 'DELETE' && payload.old?.id) {
                         requestsList = requestsList.filter(r => r.id !== payload.old.id);
                     }
@@ -1363,6 +1887,7 @@ body::after{
                     localStorage.setItem('gel_requests_list', JSON.stringify(requestsList));
                     renderRequestsTable();
                     renderDashboardStats();
+                    if (!document.getElementById('tab-dashboard')?.classList.contains('hidden')) renderCharts();
                 })
                 .on('postgres_changes', { event: '*', schema: 'public', table: 'master_items' }, (payload) => {
                     if (payload.eventType === 'INSERT' || payload.eventType === 'UPDATE') {
@@ -1422,6 +1947,19 @@ body::after{
                         let changed = false;
                         if (!resReq.error && Array.isArray(resReq.data)) {
                             const incomingMap = new Map(resReq.data.map(r => [r.id, mapDbRequest(r)]));
+                            let newestPending = null;
+                            incomingMap.forEach((val, id) => {
+                                if (!knownRequestIds.has(id)) {
+                                    knownRequestIds.add(id);
+                                    if (initialRequestsLoaded && val.status === 'PENDING') newestPending = val;
+                                }
+                            });
+                            if (newestPending) {
+                                playNewRequestSoundAlert(newestPending);
+                                if (isManagementUser()) {
+                                    Toast.fire({ icon: 'info', title: `Permintaan Baru: ${newestPending.name} (${newestPending.dept})` });
+                                }
+                            }
                             const older = requestsList.filter(r => !incomingMap.has(r.id));
                             const merged = [...incomingMap.values(), ...older]
                                 .sort((a,b) => String(b.date || '').localeCompare(String(a.date || '')) || String(b.time || '').localeCompare(String(a.time || '')));
@@ -1504,13 +2042,26 @@ body::after{
         }
 
         function initFilterYears() {
+            const cur = getCurrentYearMonth();
             const yearSelect = document.getElementById('filter-year');
+            const globalYear = document.getElementById('global-period-year');
+            const globalMonth = document.getElementById('global-period-month');
+            const ledgerMonth = document.getElementById('filter-month');
             if (yearSelect) {
                 yearSelect.innerHTML = '';
                 for (let y = 2024; y <= 2060; y++) {
-                    yearSelect.innerHTML += `<option value="${y}" ${y === 2026 ? 'selected' : ''}>Tahun ${y}</option>`;
+                    yearSelect.innerHTML += `<option value="${y}" ${String(y) === cur.year ? 'selected' : ''}>Tahun ${y}</option>`;
                 }
             }
+            if (globalYear) {
+                globalYear.innerHTML = '';
+                for (let y = 2024; y <= 2060; y++) {
+                    globalYear.innerHTML += `<option value="${y}" ${String(y) === cur.year ? 'selected' : ''}>${y}</option>`;
+                }
+            }
+            if (globalMonth) globalMonth.value = cur.month;
+            if (ledgerMonth) ledgerMonth.value = cur.month;
+            updatePeriodLabelUI();
         }
 
         function switchTab(tabName) {
@@ -1600,6 +2151,9 @@ body::after{
             const admin = isAdminUser();
             const approver = isApproverUser();
 
+            updateSoundButtonUI();
+            const quickStaffEl = document.getElementById('staff-quick-actions');
+            if (quickStaffEl) quickStaffEl.classList.toggle('hidden', isManagementUser());
             if (btnMasterTab) btnMasterTab.classList.toggle('hidden', !isManagementUser());
             if (btnLedgerTab) btnLedgerTab.classList.toggle('hidden', !isManagementUser());
             if (btnGlobalIn) btnGlobalIn.classList.toggle('hidden', !(admin || approver));
@@ -2399,8 +2953,12 @@ body::after{
 
             const q = (document.getElementById('search-requests')?.value || '').trim().toLowerCase();
             const statusFilter = document.getElementById('filter-request-status')?.value || '';
+            const periodMode = document.getElementById('filter-request-period')?.value || 'CURRENT_PERIOD';
 
             const filteredReqs = requestsList.filter(r => {
+                // Tetap tampilkan yang masih PENDING/APPROVED/PROCESS lintas bulan agar tidak terlewat, sementara transaksi selesai mengikuti periode bulan terpilih
+                const isActive = ['PENDING', 'APPROVED', 'PROCESS'].includes(r.status);
+                if (periodMode === 'CURRENT_PERIOD' && !isActive && !matchesSelectedPeriod(r.date)) return false;
                 if (statusFilter && r.status !== statusFilter) return false;
                 if (q) {
                     const hay = `${r.id || ''} ${r.name || ''} ${r.dept || ''} ${r.floor || ''} ${r.itemName || ''} ${r.code || ''}`.toLowerCase();
@@ -2475,8 +3033,28 @@ body::after{
 
             const filtered = masterItems.filter(i => i.code.toLowerCase().includes(search) || i.name.toLowerCase().includes(search));
 
+            const { month: selMonth, year: selYear } = getSelectedPeriod();
+            const monthlyInMap = {};
+            const monthlyOutMap = {};
+            (stockLedger || []).forEach(l => {
+                if (!matchesLedgerPeriod(l.timestamp, selMonth, selYear)) return;
+                const q = Math.abs(Number(l.qty || 0));
+                if (l.type === 'IN') monthlyInMap[l.code] = (monthlyInMap[l.code] || 0) + q;
+                else if (l.type === 'OUT') monthlyOutMap[l.code] = (monthlyOutMap[l.code] || 0) + q;
+                else if (l.type === 'RETURN') monthlyOutMap[l.code] = Math.max(0, (monthlyOutMap[l.code] || 0) - q);
+            });
+
             tbody.innerHTML = '';
             filtered.forEach((item, index) => {
+                const mIn = monthlyInMap[item.code] || 0;
+                const mOut = monthlyOutMap[item.code] || 0;
+                // Stok Awal bulan berjalan otomatis dihitung dari stok fisik saat ini dikurangi mutasi bulan terpilih (sehingga stok fisik bulan lalu jadi pacuan bulan ini!)
+                const cur = getCurrentYearMonth();
+                const isCurrentPeriod = (selMonth === cur.month && selYear === cur.year);
+                const stokPacuanAwal = isCurrentPeriod
+                    ? Math.max(0, Number(item.stokFisik || 0) - mIn + mOut)
+                    : Number(item.stokAwal || 0);
+
                 let stockWarning = '';
                 if (item.stokFisik <= 0) stockWarning = 'text-rose-600 font-bold';
                 else if (item.stokFisik <= 3) stockWarning = 'text-amber-600 font-bold';
@@ -2498,9 +3076,9 @@ body::after{
                         <td class="p-3 font-mono font-bold text-amber-700">${item.code}</td>
                         <td class="p-3 font-medium">${item.name}</td>
                         <td class="p-3">${item.unit}</td>
-                        <td class="p-3">${item.stokAwal}</td>
-                        <td class="p-3 text-emerald-600 font-semibold">+${item.barangMasuk}</td>
-                        <td class="p-3 text-rose-600 font-semibold">-${item.barangKeluar}</td>
+                        <td class="p-3 font-semibold text-slate-600">${stokPacuanAwal}</td>
+                        <td class="p-3 text-emerald-600 font-semibold">+${mIn}</td>
+                        <td class="p-3 text-rose-600 font-semibold">-${mOut}</td>
                         <td class="p-3 ${stockWarning} font-bold">${item.stokFisik}</td>
                         <td class="p-3 text-center">${actionBtns}</td>
                     </tr>
@@ -2814,17 +3392,13 @@ body::after{
         function renderLedgerTable() {
             const tbody = document.getElementById('ledger-table-body');
             const monthElem = document.getElementById('filter-month');
+            const yearElem = document.getElementById('filter-year');
             const month = monthElem ? monthElem.value : '';
+            const year = yearElem ? yearElem.value : '';
 
             if (!tbody) return;
 
-            let filtered = stockLedger;
-            if (month) {
-                filtered = filtered.filter(l => {
-                    const parts = l.timestamp.split('/');
-                    return parts[1] === month;
-                });
-            }
+            let filtered = stockLedger.filter(l => matchesLedgerPeriod(l.timestamp, month || 'ALL', year || 'ALL'));
 
             if (filtered.length === 0) {
                 tbody.innerHTML = `<tr><td colspan="6" class="p-4 text-center text-slate-400">Tidak ada catatan mutasi pada periode tersebut.</td></tr>`;
@@ -2858,17 +3432,21 @@ body::after{
             return (requestsList && requestsList.length >= publicActivityList.length) ? requestsList : publicActivityList;
         }
 
+        function getPeriodFilteredRequests() {
+            return getDashboardSourceList().filter(r => matchesSelectedPeriod(r.date));
+        }
+
         function renderDashboardStats() {
             const jenisElem = document.getElementById('stat-total-jenis');
             const reqElem = document.getElementById('stat-total-req');
             const doneElem = document.getElementById('stat-total-done');
             const pendElem = document.getElementById('stat-total-pending');
-            const dashData = getDashboardSourceList();
+            const periodData = getPeriodFilteredRequests();
 
             if (jenisElem && masterItems) jenisElem.innerText = masterItems.length;
-            if (reqElem) reqElem.innerText = dashData.length;
-            if (doneElem) doneElem.innerText = dashData.filter(r => r.status === 'DONE').length;
-            if (pendElem) pendElem.innerText = dashData.filter(r => ['PENDING','APPROVED','PROCESS'].includes(r.status)).length;
+            if (reqElem) reqElem.innerText = periodData.length;
+            if (doneElem) doneElem.innerText = periodData.filter(r => r.status === 'DONE').length;
+            if (pendElem) pendElem.innerText = periodData.filter(r => ['PENDING','APPROVED','PROCESS'].includes(r.status)).length;
 
             const activityTbody = document.getElementById('dashboard-activity-list');
             if (activityTbody) {
@@ -2935,7 +3513,7 @@ body::after{
             if (!chartDeptCanvas) return;
 
             const deptCounts = {};
-            const dashData = getDashboardSourceList();
+            const dashData = getPeriodFilteredRequests();
             dashData.forEach(r => {
                 deptCounts[r.dept] = (deptCounts[r.dept] || 0) + 1;
             });
@@ -3034,6 +3612,67 @@ body::after{
                 Email: r.email || '',
                 'Diproses Oleh': r.processedBy || ''
             }));
+        }
+
+        function exportPeriodRecapExcel() {
+            const { month, year } = getSelectedPeriod();
+            const periodLabel = `${month === 'ALL' ? 'Semua_Bulan' : (MONTH_NAMES_ID[month] || month)}_${year}`;
+            const reqPeriodRows = getPeriodFilteredRequests().map((r, idx) => ({
+                No: idx + 1,
+                'REF ID': r.id,
+                Tanggal: r.date,
+                Waktu: r.time,
+                Peminta: r.name,
+                Departemen: r.dept,
+                Lantai: r.floor,
+                'Kode Barang': r.code,
+                'Nama Barang': r.itemName,
+                Jumlah: r.qty,
+                Satuan: r.unit,
+                Status: r.status,
+                Keperluan: r.notes || '',
+                'Diproses Oleh': r.processedBy || ''
+            }));
+            const ledgerPeriodRows = (stockLedger || [])
+                .filter(l => matchesLedgerPeriod(l.timestamp, month, year))
+                .map((l, idx) => ({
+                    No: idx + 1,
+                    Waktu: l.timestamp,
+                    Tipe: l.type,
+                    Kode: l.code,
+                    'Nama Barang': l.itemName,
+                    Jumlah: l.qty,
+                    Keterangan: l.ref,
+                    Admin: l.admin
+                }));
+
+            const monthlyInMap = {}, monthlyOutMap = {};
+            (stockLedger || []).forEach(l => {
+                if (!matchesLedgerPeriod(l.timestamp, month, year)) return;
+                const q = Math.abs(Number(l.qty || 0));
+                if (l.type === 'IN') monthlyInMap[l.code] = (monthlyInMap[l.code] || 0) + q;
+                else if (l.type === 'OUT') monthlyOutMap[l.code] = (monthlyOutMap[l.code] || 0) + q;
+            });
+            const masterRows = (masterItems || []).map((i, idx) => ({
+                No: idx + 1,
+                Kode: i.code,
+                'Nama Barang': i.name,
+                Satuan: i.unit,
+                'Masuk Periode Ini': monthlyInMap[i.code] || 0,
+                'Keluar Periode Ini': monthlyOutMap[i.code] || 0,
+                'Stok Fisik Saat Ini': i.stokFisik
+            }));
+
+            if (window.XLSX) {
+                const wb = XLSX.utils.book_new();
+                XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(reqPeriodRows.length ? reqPeriodRows : [{ Info: 'Tidak ada permintaan pada periode ini' }]), 'Permintaan_ATK');
+                XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(masterRows), 'Stok_ATK');
+                XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(ledgerPeriodRows.length ? ledgerPeriodRows : [{ Info: 'Tidak ada mutasi pada periode ini' }]), 'Jurnal_Mutasi');
+                XLSX.writeFile(wb, `Rekap_ATK_PT_GEL_${periodLabel}.xlsx`);
+                Toast.fire({ icon: 'success', title: `Rekap ${periodLabel} diunduh` });
+            } else {
+                exportRequestsExcel();
+            }
         }
 
         function exportRequestsExcel() {
