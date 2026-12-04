@@ -2643,7 +2643,7 @@ body::after{
             let phone=String(req.wa||'').replace(/[^0-9]/g,'');if(phone.startsWith('0'))phone='62'+phone.slice(1);
             if(!phone||phone.length<9){Swal.fire('Nomor WhatsApp tidak valid','Lengkapi nomor WhatsApp peminta terlebih dahulu.','warning');return;}
             const labels={PENDING:'Menunggu persetujuan',APPROVED:'Telah disetujui (ACC)',PROCESS:'Sedang diproses oleh GA',ORDERED:'Barang telah dipesan',RECEIVED:'Selesai — barang telah diterima',REJECTED:'Ditolak',CANCELLED:'Dibatalkan'};
-            const msg=`Halo ${req.name||'Bapak/Ibu'},\n\nPembaruan permintaan barang di luar stok ATK PT Global Energi Lestari:\n\nREF ID: ${req.id}\nBarang: ${req.itemName}\nJumlah: ${req.qty} ${req.unit||''}\nStatus terbaru: ${labels[req.status]||req.status}\n${req.estimateTime?`Estimasi: ${req.estimateTime}\n`:''}${req.estimateNote?`Catatan: ${req.estimateNote}\n`:''}\nTerima kasih.\nGeneral Affairs (GA) — PT Global Energi Lestari`;
+            const msg=`Halo ${req.name||'Bapak/Ibu'},\n\nPembaruan permintaan barang di luar stok ATK PT Global Energi Lestari:\n\nREF ID: ${req.id}\nBarang: ${req.itemName}\nJumlah: ${req.qty} ${req.unit||''}\nStatus terbaru: ${labels[req.status]||req.status}\n${req.estimateTime?`Estimasi: ${req.estimateTime}\n`:''}${req.estimateNote?`Catatan: ${req.estimateNote}\n`:''}Lokasi pengambilan ATK: Ruang General Affairs (GA) Lantai 29.\n\nTerima kasih.\nGeneral Affairs (GA) — PT Global Energi Lestari`;
             window.open(`https://wa.me/${phone}?text=${encodeURIComponent(msg)}`,'_blank','noopener');
         }
         function sendExternalWhatsApp(reqId){openExternalWhatsApp(externalRequestsList.find(x=>x.firestoreDocId===reqId));}
@@ -2724,9 +2724,9 @@ body::after{
             if (phone.startsWith('0')) phone = '62' + phone.slice(1);
             if (phone.length < 9) return '';
 
-            const textMessage = `Halo Bapak/Ibu *${req.name}* (${req.dept}),\n\n` +
+            const textMessage = `Halo Bapak/Ibu *${req.name}* (${req.dept}${req.floor ? ' - ' + req.floor : ''}),\n\n` +
                                 `Pengajuan ATK Anda untuk item *${req.itemName}* (Jumlah: *${req.qty} ${req.unit}*) dengan Ref ID *${req.id}* telah *SELESAI (DONE) & SIAP DIAMBIL*.\n\n` +
-                                `Silakan mengambil barang di ruang General Affairs (GA) ${req.floor}.\n\n` +
+                                `Silakan mengambil barang di *Ruang General Affairs (GA) Lantai 29* (ketetapan lokasi pengambilan ATK untuk seluruh lantai).\n\n` +
                                 `_Terima kasih — PT Global Energi Lestari (GEL)_`;
 
             return `https://wa.me/${phone}?text=${encodeURIComponent(textMessage)}`;
