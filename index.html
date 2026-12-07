@@ -1529,7 +1529,7 @@ body::after{
                 if ('speechSynthesis' in window && reqItem) {
                     window.speechSynthesis.cancel();
                     const utter = new SpeechSynthesisUtterance(
-                        `Permintaan ATK baru dari ${reqItem.name || 'Staff'}, departemen ${reqItem.dept || ''}, barang ${reqItem.itemName || ''}`
+                        `Permintaan ATK masuk`
                     );
                     utter.lang = 'id-ID';
                     utter.rate = 1.05;
