@@ -312,8 +312,7 @@
         /* Kartu konten tetap berada di lapisan atas (z-10) sehingga tidak pernah tertutup animasi,
            dengan transparansi kaca halus agar watermark & Santa 3D di belakang tetap hidup terlihat */
         main .bg-white {
-            background-color: rgba(255, 255, 255, 0.88) !important;
-            backdrop-filter: blur(4px);
+            background-color: rgba(255, 255, 255, 0.94) !important;
         }
 
         /* Daftar permintaan dibuat scroll di dalam card agar halaman tidak memanjang. */
@@ -2505,11 +2504,17 @@ body::after{
                 .on('postgres_changes', { event: '*', schema: 'public', table: 'stock_ledger' }, (payload) => {
                     if (payload.eventType === 'INSERT') {
                         const mapped = mapDbLedger(payload.new);
-                        if (!stockLedger.some(l => l.dbId === mapped.dbId)) {
+                        const existingIdx = stockLedger.findIndex(l =>
+                            (l.dbId && l.dbId === mapped.dbId) ||
+                            (!l.dbId && l.timestamp === mapped.timestamp && l.code === mapped.code && l.type === mapped.type && l.ref === mapped.ref)
+                        );
+                        if (existingIdx >= 0) {
+                            stockLedger[existingIdx] = mapped;
+                        } else {
                             stockLedger.unshift(mapped);
-                            localStorage.setItem('gel_stock_ledger', JSON.stringify(stockLedger));
-                            if (!document.getElementById('tab-ledger')?.classList.contains('hidden')) renderLedgerTable();
                         }
+                        localStorage.setItem('gel_stock_ledger', JSON.stringify(stockLedger));
+                        if (!document.getElementById('tab-ledger')?.classList.contains('hidden')) renderLedgerTable();
                     } else if (payload.eventType === 'DELETE' && payload.old?.id) {
                         stockLedger = stockLedger.filter(l => l.dbId !== payload.old.id);
                         localStorage.setItem('gel_stock_ledger', JSON.stringify(stockLedger));
@@ -2571,20 +2576,20 @@ body::after{
                         }
                     } catch (e) {}
                 };
-                window.gelFastSyncInterval = setInterval(syncRequestsAndStockFast, 3000);
+                window.gelFastSyncInterval = setInterval(syncRequestsAndStockFast, 12000);
                 document.addEventListener('visibilitychange', () => {
                     if (!document.hidden) syncRequestsAndStockFast();
                 });
             }
         };
 
-        async function saveState() {
+        async function saveState(changedItem = null) {
             localStorage.setItem('gel_master_items', JSON.stringify(masterItems));
             localStorage.setItem('gel_stock_ledger', JSON.stringify(stockLedger));
             try { syncChannel.postMessage({ type: 'DATA_UPDATED' }); } catch(e) {}
             if (!canOperateUser() || !window.sb) return;
             try {
-                const rows = masterItems.map(mapMasterItemToDb);
+                const rows = changedItem ? [mapMasterItemToDb(changedItem)] : masterItems.map(mapMasterItemToDb);
                 const { error } = await window.sb.from('master_items').upsert(rows, { onConflict: 'code' });
                 if (error) throw error;
                 if (stockLedger.length > 0 && !stockLedger[0].dbId) {
@@ -3229,7 +3234,7 @@ body::after{
             let phone=String(req.wa||'').replace(/[^0-9]/g,'');if(phone.startsWith('0'))phone='62'+phone.slice(1);
             if(!phone||phone.length<9){Swal.fire('Nomor WhatsApp tidak valid','Lengkapi nomor WhatsApp peminta terlebih dahulu.','warning');return;}
             const labels={PENDING:'Menunggu persetujuan',APPROVED:'Telah disetujui (ACC)',PROCESS:'Sedang diproses oleh GA',ORDERED:'Barang telah dipesan',RECEIVED:'Selesai — barang telah diterima',REJECTED:'Ditolak',CANCELLED:'Dibatalkan'};
-            const msg=`Halo ${req.name||'Bapak/Ibu'},\n\nPembaruan permintaan barang di luar stok ATK PT Global Energi Lestari:\n\nREF ID: ${req.id}\nBarang: ${req.itemName}\nJumlah: ${req.qty} ${req.unit||''}\nStatus terbaru: ${labels[req.status]||req.status}\n${req.estimateTime?`Estimasi: ${req.estimateTime}\n`:''}${req.estimateNote?`Catatan: ${req.estimateNote}\n`:''}Lokasi pengambilan ATK: Ruang General Affairs (GA) Lantai 29.\n\nTerima kasih.\nGeneral Affairs (GA) — PT Global Energi Lestari`;
+            const msg=`Halo *${req.name||'Bapak/Ibu'}* (${req.dept||''}${req.floor?' - '+req.floor:''}),\n\nPembaruan permintaan barang di luar stok ATK PT Global Energi Lestari:\n\nREF ID: *${req.id}*\nBarang: *${req.itemName}*\nJumlah: *${req.qty} ${req.unit||''}*\nStatus terbaru: *${labels[req.status]||req.status}*\n${req.estimateTime?`Estimasi: ${req.estimateTime}\n`:''}${req.estimateNote?`Catatan: ${req.estimateNote}\n`:''}\n📍 *LOKASI PENGAMBILAN (WAJIB):*\n*Ruang General Affairs (GA) Lantai 29*\n_(Ketetapan wajib untuk seluruh pemohon dari Lantai 6, 21, 26, 29, maupun Lantai 30 — pengambilan hanya di Ruang GA Lantai 29)._\n\nTerima kasih.\nGeneral Affairs (GA) — PT Global Energi Lestari`;
             window.open(`https://wa.me/${phone}?text=${encodeURIComponent(msg)}`,'_blank','noopener');
         }
         function sendExternalWhatsApp(reqId){openExternalWhatsApp(externalRequestsList.find(x=>x.firestoreDocId===reqId));}
@@ -3312,7 +3317,9 @@ body::after{
 
             const textMessage = `Halo Bapak/Ibu *${req.name}* (${req.dept}${req.floor ? ' - ' + req.floor : ''}),\n\n` +
                                 `Pengajuan ATK Anda untuk item *${req.itemName}* (Jumlah: *${req.qty} ${req.unit}*) dengan Ref ID *${req.id}* telah *SELESAI (DONE) & SIAP DIAMBIL*.\n\n` +
-                                `Silakan mengambil barang di *Ruang General Affairs (GA) Lantai 29* (ketetapan lokasi pengambilan ATK untuk seluruh lantai).\n\n` +
+                                `📍 *LOKASI PENGAMBILAN (WAJIB):*\n` +
+                                `*Ruang General Affairs (GA) Lantai 29*\n` +
+                                `_(Sesuai ketetapan perusahaan, pengambilan ATK untuk seluruh karyawan dari Lantai 6, 21, 26, 29, maupun Lantai 30 WAJIB diambil langsung di Ruang GA Lantai 29 dan tidak dilayani di lantai lain)._\n\n` +
                                 `_Terima kasih — PT Global Energi Lestari (GEL)_`;
 
             return `https://wa.me/${phone}?text=${encodeURIComponent(textMessage)}`;
@@ -3564,8 +3571,7 @@ body::after{
                 return;
             }
 
-            tbody.innerHTML = '';
-            filteredReqs.forEach(r => {
+            const reqRowsHtml = filteredReqs.map(r => {
                 let statusBadge = '';
                 if (r.status === 'PENDING') statusBadge = `<span class="bg-amber-100 text-amber-800 text-xs px-2.5 py-1 rounded-full font-bold">Pending</span>`;
                 else if (r.status === 'APPROVED') statusBadge = `<span class="bg-sky-100 text-sky-800 text-xs px-2.5 py-1 rounded-full font-bold">Disetujui Atasan</span>`;
@@ -3598,7 +3604,7 @@ body::after{
                     actionBtns = `<button onclick="printSPK('${r.id}')" class="bg-slate-600 hover:bg-slate-700 text-white text-xs px-2 py-1 rounded shadow" title="Cetak SPK"><i class="fa-solid fa-print mr-1"></i> SPK</button>`;
                 }
 
-                tbody.innerHTML += `
+                return `
                     <tr class="hover:bg-slate-50">
                         <td class="p-3 font-mono font-bold text-amber-700">${r.id}<br><span class="text-[10px] text-slate-400 font-normal">${r.date} ${r.time}</span></td>
                         <td class="p-3"><strong>${r.name}</strong><br><span class="text-xs text-slate-500">${r.dept} (${r.floor})</span></td>
@@ -3608,6 +3614,7 @@ body::after{
                     </tr>
                 `;
             });
+            tbody.innerHTML = reqRowsHtml.join('');
         }
 
         function renderMasterTable() {
@@ -3630,8 +3637,7 @@ body::after{
                 else if (l.type === 'RETURN') monthlyOutMap[l.code] = Math.max(0, (monthlyOutMap[l.code] || 0) - q);
             });
 
-            tbody.innerHTML = '';
-            filtered.forEach((item, index) => {
+            const masterRowsHtml = filtered.map((item, index) => {
                 const mIn = monthlyInMap[item.code] || 0;
                 const mOut = monthlyOutMap[item.code] || 0;
                 // Stok Awal bulan berjalan otomatis dihitung dari stok fisik saat ini dikurangi mutasi bulan terpilih (sehingga stok fisik bulan lalu jadi pacuan bulan ini!)
@@ -3656,7 +3662,7 @@ body::after{
                     `;
                 }
 
-                tbody.innerHTML += `
+                return `
                     <tr class="hover:bg-slate-50">
                         <td class="p-3">${index + 1}</td>
                         <td class="p-3 font-mono font-bold text-amber-700">${item.code}</td>
@@ -3670,6 +3676,7 @@ body::after{
                     </tr>
                 `;
             });
+            tbody.innerHTML = masterRowsHtml.join('');
 
             const statJenis = document.getElementById('stat-total-jenis');
             if (statJenis) statJenis.innerText = masterItems.length;
@@ -3714,7 +3721,7 @@ body::after{
                             admin: currentAuthUser.name
                         });
 
-                        saveState();
+                        saveState(item);
                         renderAll();
                         Toast.fire({ icon: 'success', title: `+${res.value.qty} ${item.name}` });
                     }
@@ -3759,7 +3766,7 @@ body::after{
                         admin: currentAuthUser.name
                     });
 
-                    saveState();
+                    saveState(item);
                     renderAll();
                     Toast.fire({ icon: 'success', title: 'Stok diperbarui' });
                 }
@@ -3833,7 +3840,7 @@ body::after{
                 });
 
                 try {
-                    await saveState();
+                    await saveState(item);
                     renderAll();
                     Swal.fire(
                         'Berhasil',
@@ -3882,7 +3889,7 @@ body::after{
                         admin: currentAuthUser.name
                     });
 
-                    saveState();
+                    saveState(item);
                     renderAll();
                     Toast.fire({ icon: 'success', title: `Opname disimpan (${res.value})` });
                 }
@@ -3940,7 +3947,7 @@ body::after{
                         admin: currentAuthUser.name
                     });
 
-                    saveState();
+                    saveState(newItem);
                     populateDropdowns();
                     renderAll();
                     Toast.fire({ icon: 'success', title: `${newItem.name} ditambahkan` });
@@ -3991,8 +3998,15 @@ body::after{
                 return;
             }
 
-            tbody.innerHTML = '';
-            filtered.forEach(l => {
+            const seenLedgerKeys = new Set();
+            const uniqueFiltered = filtered.filter(l => {
+                const key = l.dbId ? `id:${l.dbId}` : `sig:${l.timestamp}|${l.type}|${l.code}|${l.qty}|${l.ref}`;
+                if (seenLedgerKeys.has(key)) return false;
+                seenLedgerKeys.add(key);
+                return true;
+            });
+
+            tbody.innerHTML = uniqueFiltered.map(l => {
                 let badge = '';
                 if (l.type === 'IN') badge = `<span class="bg-emerald-100 text-emerald-800 text-xs px-2 py-0.5 rounded font-bold">+ MASUK</span>`;
                 else if (l.type === 'OUT') badge = `<span class="bg-rose-100 text-rose-800 text-xs px-2 py-0.5 rounded font-bold">- KELUAR</span>`;
@@ -4000,7 +4014,7 @@ body::after{
                 else if (l.type === 'OPNAME') badge = `<span class="bg-blue-100 text-blue-800 text-xs px-2 py-0.5 rounded font-bold">OPNAME</span>`;
                 else badge = `<span class="bg-amber-100 text-amber-800 text-xs px-2 py-0.5 rounded font-bold">BARU</span>`;
 
-                tbody.innerHTML += `
+                return `
                     <tr class="hover:bg-slate-50">
                         <td class="p-3 text-xs text-slate-500">${l.timestamp}</td>
                         <td class="p-3">${badge}</td>
@@ -4011,7 +4025,7 @@ body::after{
                         <td class="p-3 text-center">${isAdminUser() ? `<button onclick="deleteLedgerEntry(${stockLedger.indexOf(l)})" class="bg-rose-600 hover:bg-rose-700 text-white text-[11px] px-2 py-1 rounded shadow" title="Hapus jurnal"><i class="fa-solid fa-trash"></i> Hapus</button>` : `<span class="text-xs text-slate-300">—</span>`}</td>
                     </tr>
                 `;
-            });
+            }).join('');
         }
 
         function getDashboardSourceList() {
@@ -4368,8 +4382,13 @@ body::after{
 
         function renderAll() {
             renderAuthUI();
-            renderRequestsTable();
-            renderDashboardStats();
+            if (!document.getElementById('tab-dashboard')?.classList.contains('hidden')) {
+                renderDashboardStats();
+                renderCharts();
+            }
+            if (!document.getElementById('tab-request')?.classList.contains('hidden')) {
+                renderRequestsTable();
+            }
             if (!document.getElementById('tab-external')?.classList.contains('hidden')) {
                 renderExternalRequestsTable();
             }
@@ -4378,9 +4397,6 @@ body::after{
             }
             if (!document.getElementById('tab-ledger')?.classList.contains('hidden')) {
                 renderLedgerTable();
-            }
-            if (!document.getElementById('tab-dashboard')?.classList.contains('hidden')) {
-                renderCharts();
             }
         }
     </script>
