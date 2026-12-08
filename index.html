@@ -2344,6 +2344,7 @@ body::after{
         function canExecuteExternal() { return canOperateUser(); }
         function isManagementUser() { return isAdminUser() || isApproverUser() || isMonitorUser(); }
         function canOperateUser() { return isAdminUser() || isApproverUser(); }
+        function canEditMasterCatalog() { return isManagementUser(); }
 
         function getCurrentActorUid() {
             return (currentAuthUser && currentAuthUser.role !== 'staff') ? currentAuthUser.uid : window.gelDeviceStaffId;
@@ -2581,11 +2582,13 @@ body::after{
                         const idx = masterItems.findIndex(i => i.code === mapped.code);
                         if (idx >= 0) masterItems[idx] = mapped;
                         else masterItems.push(mapped);
-                        localStorage.setItem('gel_master_items', JSON.stringify(masterItems));
-                        renderDashboardStats();
-                        if (!document.getElementById('tab-master')?.classList.contains('hidden')) renderMasterTable();
-                        populateDropdowns();
+                    } else if (payload.eventType === 'DELETE' && payload.old?.code) {
+                        masterItems = masterItems.filter(i => i.code !== payload.old.code);
                     }
+                    localStorage.setItem('gel_master_items', JSON.stringify(masterItems));
+                    renderDashboardStats();
+                    if (!document.getElementById('tab-master')?.classList.contains('hidden')) renderMasterTable();
+                    populateDropdowns();
                 })
                 .on('postgres_changes', { event: '*', schema: 'public', table: 'external_requests' }, (payload) => {
                     if (payload.eventType === 'INSERT' || payload.eventType === 'UPDATE') {
@@ -2688,7 +2691,7 @@ body::after{
             localStorage.setItem('gel_master_items', JSON.stringify(masterItems));
             localStorage.setItem('gel_stock_ledger', JSON.stringify(stockLedger));
             try { syncChannel.postMessage({ type: 'DATA_UPDATED' }); } catch(e) {}
-            if (!canOperateUser() || !window.sb) return;
+            if (!canEditMasterCatalog() || !window.sb) return;
             try {
                 const rows = changedItem ? [mapMasterItemToDb(changedItem)] : masterItems.map(mapMasterItemToDb);
                 const { error } = await window.sb.from('master_items').upsert(rows, { onConflict: 'code' });
@@ -2888,8 +2891,8 @@ body::after{
             if (quickStaffEl) quickStaffEl.classList.toggle('hidden', isManagementUser());
             if (btnMasterTab) btnMasterTab.classList.toggle('hidden', !isManagementUser());
             if (btnLedgerTab) btnLedgerTab.classList.toggle('hidden', !isManagementUser());
-            if (btnGlobalIn) btnGlobalIn.classList.toggle('hidden', !(admin || approver));
-            if (btnAddItem) btnAddItem.classList.toggle('hidden', !(admin || approver));
+            if (btnGlobalIn) btnGlobalIn.classList.toggle('hidden', !canEditMasterCatalog());
+            if (btnAddItem) btnAddItem.classList.toggle('hidden', !canEditMasterCatalog());
 
             if (currentAuthUser && currentAuthUser.role === 'staff') {
                 // Staff tidak memiliki akun/login manual. Auth anonim berjalan di belakang layar.
@@ -3995,16 +3998,15 @@ body::after{
                            </button>`
                         : `<div class="w-10 h-10 rounded-lg bg-slate-100 text-slate-300 flex items-center justify-center text-xs"><i class="fa-regular fa-image"></i></div>`);
 
-                let actionBtns = canEditPhoto
-                    ? `<button onclick="uploadMasterItemPhotoModal('${item.code}')" class="bg-indigo-600 hover:bg-indigo-700 text-white text-xs px-2 py-1 rounded" title="Upload / Edit Foto"><i class="fa-solid fa-camera"></i></button>`
-                    : '-';
-                if (canOperateUser()) {
+                let actionBtns = '-';
+                if (canEditMasterCatalog()) {
                     actionBtns = `
-                        <div class="flex items-center justify-center space-x-1">
+                        <div class="flex items-center justify-center space-x-1 whitespace-nowrap">
                             <button onclick="uploadMasterItemPhotoModal('${item.code}')" class="bg-indigo-600 hover:bg-indigo-700 text-white text-xs px-2 py-1 rounded" title="Upload / Edit Foto Barang"><i class="fa-solid fa-camera"></i></button>
                             <button onclick="addSingleStockInModal('${item.code}')" class="bg-blue-600 hover:bg-blue-700 text-white text-xs px-2 py-1 rounded" title="Tambah Barang Masuk">+ Masuk</button>
                             <button onclick="editStockInOutModal('${item.code}')" class="bg-amber-600 hover:bg-amber-700 text-white text-xs px-2 py-1 rounded" title="Edit Masuk / Keluar"><i class="fa-solid fa-arrows-left-right"></i></button>
-                            <button onclick="editStockFisikModal('${item.code}')" class="bg-slate-700 hover:bg-slate-800 text-white text-xs px-2 py-1 rounded" title="Stok Opname / Edit Fisik"><i class="fa-solid fa-pen"></i></button>
+                            <button onclick="editMasterItemFullModal('${item.code}')" class="bg-slate-700 hover:bg-slate-800 text-white text-xs px-2 py-1 rounded" title="Edit Kode, Nama, Satuan & Stok"><i class="fa-solid fa-pen-to-square"></i> Edit</button>
+                            <button onclick="deleteMasterItem('${item.code}')" class="bg-rose-600 hover:bg-rose-700 text-white text-xs px-2 py-1 rounded" title="Hapus Item ATK"><i class="fa-solid fa-trash"></i></button>
                         </div>
                     `;
                 }
@@ -4031,7 +4033,7 @@ body::after{
         }
 
         function globalAddStockInModal() {
-            if (!canOperateUser()) { Swal.fire('Akses Ditolak', 'Akun VIEW ONLY tidak dapat mengubah stok.', 'warning'); return; }
+            if (!canEditMasterCatalog()) { Swal.fire('Akses Ditolak', 'Hanya 5 pengelola terdaftar yang dapat mengubah Master Stok.', 'warning'); return; }
             let optionsHtml = masterItems.map(i => `<option value="${i.code}">${i.code} - ${i.name}</option>`).join('');
             Swal.fire({
                 title: 'Input Barang Masuk (Restock)',
@@ -4078,7 +4080,7 @@ body::after{
         }
 
         function addSingleStockInModal(code) {
-            if (!canOperateUser()) { Swal.fire('Akses Ditolak', 'Akun VIEW ONLY tidak dapat mengubah stok.', 'warning'); return; }
+            if (!canEditMasterCatalog()) { Swal.fire('Akses Ditolak', 'Hanya 5 pengelola terdaftar yang dapat mengubah Master Stok.', 'warning'); return; }
             const item = masterItems.find(i => i.code === code);
             if (!item) return;
 
@@ -4122,8 +4124,8 @@ body::after{
         }
 
         function editStockInOutModal(code) {
-            if (!canOperateUser()) {
-                Swal.fire('Akses Ditolak', 'Akun VIEW ONLY tidak dapat mengubah barang masuk/keluar.', 'warning');
+            if (!canEditMasterCatalog()) {
+                Swal.fire('Akses Ditolak', 'Hanya 5 pengelola terdaftar yang dapat mengubah barang masuk/keluar.', 'warning');
                 return;
             }
             const item = masterItems.find(i => i.code === code);
@@ -4203,7 +4205,7 @@ body::after{
         }
 
         function editStockFisikModal(code) {
-            if (!canOperateUser()) { Swal.fire('Akses Ditolak', 'Akun VIEW ONLY tidak dapat mengubah stok.', 'warning'); return; }
+            if (!canEditMasterCatalog()) { Swal.fire('Akses Ditolak', 'Hanya 5 pengelola terdaftar yang dapat mengubah Master Stok.', 'warning'); return; }
             const item = masterItems.find(i => i.code === code);
             if (!item) return;
 
@@ -4244,8 +4246,186 @@ body::after{
             });
         }
 
+        async function editMasterItemFullModal(code) {
+            if (!canEditMasterCatalog()) {
+                Swal.fire('Akses Ditolak', 'Hanya 5 pengelola terdaftar yang dapat mengedit Master Barang.', 'warning');
+                return;
+            }
+            const item = masterItems.find(i => i.code === code);
+            if (!item) return;
+
+            const res = await Swal.fire({
+                title: 'Edit Data Barang ATK',
+                width: 520,
+                html: `
+                    <div class="text-left space-y-2.5">
+                        <div class="grid grid-cols-2 gap-2.5">
+                            <div>
+                                <label class="block text-xs font-bold text-slate-600 mb-1">Kode / Nomor Barang *</label>
+                                <input type="text" id="swal-edit-code" class="swal2-input !m-0 !w-full uppercase font-mono" value="${escapeHtml(item.code)}">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-bold text-slate-600 mb-1">Satuan *</label>
+                                <input type="text" id="swal-edit-unit" class="swal2-input !m-0 !w-full" value="${escapeHtml(item.unit || 'Pcs')}">
+                            </div>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold text-slate-600 mb-1">Nama Barang ATK *</label>
+                            <input type="text" id="swal-edit-name" class="swal2-input !m-0 !w-full" value="${escapeHtml(item.name)}">
+                        </div>
+                        <div class="grid grid-cols-2 gap-2.5">
+                            <div>
+                                <label class="block text-xs font-bold text-slate-600 mb-1">Stok Awal</label>
+                                <input type="number" id="swal-edit-awal" class="swal2-input !m-0 !w-full" min="0" value="${Number(item.stokAwal || 0)}">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-bold text-slate-600 mb-1">Stok Fisik (Opname)</label>
+                                <input type="number" id="swal-edit-fisik" class="swal2-input !m-0 !w-full" min="0" value="${Number(item.stokFisik || 0)}">
+                            </div>
+                        </div>
+                        <p class="text-[11px] text-slate-400">Perubahan Kode, Nama, Satuan, dan Stok langsung tersinkron ke Supabase &amp; Form Permintaan.</p>
+                    </div>
+                `,
+                showCancelButton: true,
+                confirmButtonText: 'Simpan Perubahan',
+                cancelButtonText: 'Batal',
+                confirmButtonColor: '#d97706',
+                preConfirm: () => {
+                    const newCode = document.getElementById('swal-edit-code').value.trim().toUpperCase();
+                    const newName = document.getElementById('swal-edit-name').value.trim();
+                    const newUnit = document.getElementById('swal-edit-unit').value.trim() || 'Pcs';
+                    const newAwal = parseInt(document.getElementById('swal-edit-awal').value, 10);
+                    const newFisik = parseInt(document.getElementById('swal-edit-fisik').value, 10);
+
+                    if (!newCode || !newName) {
+                        Swal.showValidationMessage('Kode Barang dan Nama Barang wajib diisi.');
+                        return false;
+                    }
+                    if (newCode !== item.code && masterItems.some(i => i.code === newCode)) {
+                        Swal.showValidationMessage(`Kode barang "${newCode}" sudah digunakan item lain.`);
+                        return false;
+                    }
+                    if (isNaN(newAwal) || newAwal < 0 || isNaN(newFisik) || newFisik < 0) {
+                        Swal.showValidationMessage('Stok Awal dan Stok Fisik tidak valid.');
+                        return false;
+                    }
+                    return { newCode, newName, newUnit, newAwal, newFisik };
+                }
+            });
+
+            if (!res.isConfirmed || !res.value) return;
+            const { newCode, newName, newUnit, newAwal, newFisik } = res.value;
+            const oldCode = item.code;
+            const oldName = item.name;
+            const oldFisik = item.stokFisik;
+
+            item.code = newCode;
+            item.name = newName;
+            item.unit = newUnit;
+            item.stokAwal = newAwal;
+            item.stokFisik = newFisik;
+            item.stokBuku = newAwal + Number(item.barangMasuk || 0) - Number(item.barangKeluar || 0);
+
+            if (oldCode !== newCode) {
+                masterItems.sort((a, b) => String(a.code).localeCompare(String(b.code)));
+                if (masterItemPhotos[oldCode]) {
+                    masterItemPhotos[newCode] = masterItemPhotos[oldCode];
+                    delete masterItemPhotos[oldCode];
+                    localStorage.setItem('gel_master_item_photos', JSON.stringify(masterItemPhotos));
+                }
+            }
+
+            stockLedger.unshift({
+                timestamp: new Date().toLocaleString('id-ID'),
+                type: 'OPNAME',
+                code: newCode,
+                itemName: newName,
+                qty: newFisik - oldFisik,
+                ref: `Edit Master Barang (${oldCode} ${oldName} -> ${newCode} ${newName}, Fisik: ${newFisik})`,
+                admin: currentAuthUser.name
+            });
+
+            try {
+                await saveState(item);
+                if (oldCode !== newCode && window.sb) {
+                    await window.sb.from('master_items').delete().eq('code', oldCode);
+                    if (masterItemPhotos[newCode]) {
+                        await window.sb.from('master_item_photos').upsert({
+                            code: newCode,
+                            photo_data_url: masterItemPhotos[newCode],
+                            updated_by: currentAuthUser?.name || 'Pengelola',
+                            updated_at: new Date().toISOString()
+                        }, { onConflict: 'code' });
+                        await window.sb.from('master_item_photos').delete().eq('code', oldCode);
+                    }
+                }
+                populateDropdowns();
+                renderAll();
+                Toast.fire({ icon: 'success', title: `${newCode} - ${newName} diperbarui` });
+            } catch (err) {
+                console.error('Edit master item error:', err);
+            }
+        }
+
+        async function deleteMasterItem(code) {
+            if (!canEditMasterCatalog()) {
+                Swal.fire('Akses Ditolak', 'Hanya 5 pengelola terdaftar yang dapat menghapus item ATK.', 'warning');
+                return;
+            }
+            const item = masterItems.find(i => i.code === code);
+            if (!item) return;
+
+            const confirm = await Swal.fire({
+                title: 'Hapus Item ATK?',
+                html: `<div class="text-sm">Anda yakin ingin menghapus barang:<br><strong class="text-amber-700 font-mono">${escapeHtml(item.code)}</strong> — <strong>${escapeHtml(item.name)}</strong>?<br><span class="text-xs text-slate-500">Item akan dihapus dari Master Stok &amp; dropdown permintaan.</span></div>`,
+                icon: 'warning',
+                showCancelButton: true,
+                confirmButtonText: 'Ya, Hapus Barang',
+                cancelButtonText: 'Batal',
+                confirmButtonColor: '#dc2626'
+            });
+            if (!confirm.isConfirmed) return;
+
+            const backupItems = masterItems.slice();
+            masterItems = masterItems.filter(i => i.code !== code);
+            if (masterItemPhotos[code]) {
+                delete masterItemPhotos[code];
+                localStorage.setItem('gel_master_item_photos', JSON.stringify(masterItemPhotos));
+            }
+            localStorage.setItem('gel_master_items', JSON.stringify(masterItems));
+            populateDropdowns();
+            renderAll();
+            Toast.fire({ icon: 'success', title: `${item.code} dihapus` });
+
+            if (window.sb) {
+                try {
+                    const ts = new Date().toLocaleString('id-ID');
+                    const [delRes] = await Promise.all([
+                        window.sb.from('master_items').delete().eq('code', code),
+                        window.sb.from('master_item_photos').delete().eq('code', code),
+                        window.sb.from('stock_ledger').insert({
+                            timestamp: ts,
+                            type: 'ADJUSTMENT',
+                            code: item.code,
+                            item_name: item.name,
+                            qty: -Number(item.stokFisik || 0),
+                            ref: `Hapus Item Master ATK (${item.code} - ${item.name})`,
+                            admin: currentAuthUser?.name || 'Pengelola'
+                        })
+                    ]);
+                    if (delRes.error) throw delRes.error;
+                } catch (err) {
+                    masterItems = backupItems;
+                    localStorage.setItem('gel_master_items', JSON.stringify(masterItems));
+                    populateDropdowns();
+                    renderAll();
+                    Swal.fire('Gagal menghapus barang', err.message || 'Periksa koneksi Supabase.', 'error');
+                }
+            }
+        }
+
         function addNewMasterItemModal() {
-            if (!canOperateUser()) { Swal.fire('Akses Ditolak', 'Akun VIEW ONLY tidak dapat menambah barang.', 'warning'); return; }
+            if (!canEditMasterCatalog()) { Swal.fire('Akses Ditolak', 'Hanya 5 pengelola terdaftar yang dapat menambah barang.', 'warning'); return; }
             Swal.fire({
                 title: 'Tambah Item ATK Baru',
                 html: `
