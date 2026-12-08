@@ -930,6 +930,30 @@ body::after{
                 </div>
             </div>
 
+            <!-- TOP 10 ATK TERBANYAK DIMINTA SETIAP BULAN -->
+            <div class="bg-white border border-slate-200 rounded-xl shadow-sm p-5">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-3">
+                    <div>
+                        <h3 class="text-md font-bold text-slate-800 flex items-center">
+                            <i class="fa-solid fa-ranking-star mr-2 text-amber-600"></i> Top 10 ATK Terbanyak Diminta Setiap Bulan
+                        </h3>
+                        <p class="text-xs text-slate-500">Peringkat 10 item ATK dengan total kuantitas permintaan tertinggi sesuai Periode Bulan &amp; Tahun aktif.</p>
+                    </div>
+                    <span id="top10-period-badge" class="text-[11px] font-bold px-2.5 py-1 rounded-full bg-amber-100 text-amber-800 self-start sm:self-center">Periode Aktif</span>
+                </div>
+                <div class="grid grid-cols-1 lg:grid-cols-3 gap-5 items-center">
+                    <div class="lg:col-span-2 h-60 relative flex items-center justify-center">
+                        <canvas id="chartTop10Atk"></canvas>
+                    </div>
+                    <div class="bg-slate-50 border border-slate-200/80 rounded-xl p-3 max-h-60 overflow-y-auto">
+                        <p class="text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-2">Peringkat 1 – 10 Bulan Terpilih</p>
+                        <ol id="top10-atk-list" class="space-y-1.5 text-xs">
+                            <li class="italic text-slate-400">Belum ada data permintaan pada periode ini.</li>
+                        </ol>
+                    </div>
+                </div>
+            </div>
+
             <!-- TABEL AKTIVITAS TERBARU -->
             <div class="bg-white border border-slate-200 rounded-xl shadow-sm p-5">
                 <h3 class="text-md font-bold text-slate-800 mb-3"><i class="fa-solid fa-clock-rotate-left mr-2 text-amber-600"></i>Aktivitas Permintaan Hari Ini & Pending Sebelumnya</h3>
@@ -953,6 +977,7 @@ body::after{
                     </table>
                 </div>
             </div>
+
         </section>
 
         <!-- REQUEST TAB -->
@@ -992,6 +1017,18 @@ body::after{
                         </div>
                         <div>
                             <label class="block text-xs font-semibold text-slate-600 mb-1">Pilih Barang ATK</label>
+                            <div class="flex items-center gap-1.5 mb-1.5">
+                                <div class="relative flex-1">
+                                    <i class="fa-solid fa-magnifying-glass absolute left-3 top-2.5 text-slate-400 text-xs pointer-events-none"></i>
+                                    <input type="text" id="req-item-search" placeholder="Ketik nama / kode barang (mis: pulpen, A4, A-050)..." class="w-full bg-amber-50/50 border border-amber-300 text-slate-800 rounded-lg pl-8 pr-7 py-1.5 text-xs focus:ring-2 focus:ring-amber-500 focus:bg-white transition-all-custom" oninput="filterRequestItemDropdown(true)" onkeydown="if(event.key==='Enter'){event.preventDefault(); filterRequestItemDropdown(true);}">
+                                    <button type="button" id="btn-clear-item-search" onclick="clearRequestItemSearch()" class="hidden absolute right-2 top-1.5 text-slate-400 hover:text-slate-600 text-xs px-1" title="Reset pencarian barang">
+                                        <i class="fa-solid fa-xmark"></i>
+                                    </button>
+                                </div>
+                                <button type="button" onclick="filterRequestItemDropdown(true)" class="bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold px-2.5 py-1.5 rounded-lg shadow-xs whitespace-nowrap" title="Cari Barang ATK">
+                                    <i class="fa-solid fa-magnifying-glass mr-1"></i> Cari
+                                </button>
+                            </div>
                             <div class="flex gap-2">
                                 <select id="req-item-code" class="flex-1 w-full bg-white border border-slate-300 text-slate-800 rounded-lg p-2.5 text-sm transition-all-custom" onchange="updateItemStockInfo()" required>
                                     <option value="">-- Pilih Barang --</option>
@@ -1077,49 +1114,89 @@ body::after{
             </div>
         </section>
 
-        <!-- PERMINTAAN LUAR STOK TAB -->
-        <section id="tab-external" class="hidden space-y-6 fade-in">
-            <div class="bg-white border border-slate-200 rounded-xl shadow-sm p-5">
-                <div class="flex flex-col md:flex-row justify-between items-start md:items-center gap-3 mb-4">
-                    <div>
-                        <h3 class="text-lg font-bold text-slate-800"><i class="fa-solid fa-cart-plus mr-2 text-amber-600"></i>Permintaan Barang di Luar Stok ATK</h3>
-                        <p class="text-xs text-slate-500 mt-1">Digunakan jika barang tidak tersedia atau tidak tercatat di Master Stok. Pengelola dapat melakukan tracking sampai barang diterima, dan seluruh perubahan dicatat di Jurnal Mutasi. Setelah ACC, SPK tetap dapat dibuat/download sebagai PDF. Tidak ada fitur upload SPK ke website.</p>
+        <!-- PERMINTAAN LUAR STOK TAB (STANDOUT, 1 LAYAR PENUH TANPA SCROLL PANJANG) -->
+        <section id="tab-external" class="hidden fade-in">
+            <div class="bg-white border border-slate-200 rounded-2xl shadow-sm p-4">
+                <!-- Header + Sub-Tab Switcher agar tidak memanjang ke bawah -->
+                <div class="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-3 pb-3 mb-3 border-b border-slate-200">
+                    <div class="flex items-center gap-3">
+                        <div class="bg-amber-100 text-amber-700 p-2.5 rounded-xl"><i class="fa-solid fa-cart-plus text-lg"></i></div>
+                        <div>
+                            <h3 class="text-base font-extrabold text-slate-800">Permintaan Barang di Luar Stok ATK</h3>
+                            <p class="text-[11px] text-slate-500">Tracking pengajuan barang non-katalog, cetak SPK PDF, &amp; riwayat mutasi dalam 1 layar.</p>
+                        </div>
                     </div>
-                    <button onclick="openExternalRequestModal()" class="bg-amber-600 hover:bg-amber-700 text-white font-bold text-sm px-4 py-2 rounded-lg shadow"><i class="fa-solid fa-plus mr-1"></i> Buat Permintaan</button>
-                </div>
-                <div class="flex flex-wrap gap-2 items-center mb-4 p-3 bg-slate-50 rounded-lg border border-slate-200">
-                    <input id="external-search" type="text" placeholder="Cari REF ID, peminta, departemen, barang..." class="bg-white border border-slate-300 rounded-lg px-3 py-1.5 text-sm w-72" oninput="renderExternalRequestsTable()">
-                    <select id="external-status-filter" class="bg-white border border-slate-300 rounded-lg px-3 py-1.5 text-sm" onchange="renderExternalRequestsTable()">
-                        <option value="">-- Semua Status --</option><option value="PENDING">Pending</option><option value="APPROVED">Disetujui</option><option value="PROCESS">Diproses</option><option value="ORDERED">Dipesan</option><option value="RECEIVED">Diterima</option><option value="REJECTED">Ditolak</option><option value="CANCELLED">Dibatalkan</option>
-                    </select>
-                    <select id="external-dept-filter" class="bg-white border border-slate-300 rounded-lg px-3 py-1.5 text-sm" onchange="renderExternalRequestsTable()">
-                        <option value="">-- Semua Departemen --</option>
-                    </select>
-                    <input id="external-date-from" type="date" class="bg-white border border-slate-300 rounded-lg px-3 py-1.5 text-sm" onchange="renderExternalRequestsTable()">
-                    <input id="external-date-to" type="date" class="bg-white border border-slate-300 rounded-lg px-3 py-1.5 text-sm" onchange="renderExternalRequestsTable()">
-                    <button onclick="resetExternalFilters()" class="bg-slate-600 hover:bg-slate-700 text-white text-sm px-3 py-1.5 rounded-lg"><i class="fa-solid fa-rotate-left mr-1"></i> Reset</button>
-                    <button onclick="exportExternalCSV()" class="bg-emerald-700 hover:bg-emerald-800 text-white text-sm px-3 py-1.5 rounded-lg"><i class="fa-solid fa-file-excel mr-1"></i> Download Excel/CSV</button>
-                    <button onclick="exportExternalPDF()" class="bg-rose-600 hover:bg-rose-700 text-white text-sm px-3 py-1.5 rounded-lg"><i class="fa-solid fa-file-pdf mr-1"></i> Download PDF</button>
-                </div>
-                <div class="overflow-x-auto">
-                    <table class="w-full text-left text-sm">
-                        <thead class="bg-slate-50 text-slate-600 uppercase text-xs border-b border-slate-200">
-                            <tr><th class="p-3">REF ID</th><th class="p-3">PEMINTA / DEPT</th><th class="p-3">BARANG & QTY</th><th class="p-3">KEPERLUAN</th><th class="p-3">STATUS TRACKING</th><th class="p-3">ESTIMATE WAKTU</th><th class="p-3 text-center">AKSI PENGELOLA</th></tr>
-                        </thead>
-                        <tbody id="external-requests-table-body" class="divide-y divide-slate-100"><tr><td colspan="7" class="p-4 text-center text-slate-400">Belum ada permintaan barang di luar stok.</td></tr></tbody>
-                    </table>
-                </div>
-                <div class="mt-6 border-t border-slate-200 pt-5">
-                    <div class="mb-3">
-                        <h4 class="font-bold text-slate-800"><i class="fa-solid fa-book mr-2 text-indigo-600"></i>Jurnal Mutasi Permintaan Luar Stok</h4>
-                        <p class="text-xs text-slate-500 mt-1">Semua permintaan luar stok dicatat otomatis di Jurnal Mutasi sejak dibuat, saat ACC/status berubah, saat Estimate Waktu ditentukan, dan saat permintaan dibatalkan.</p>
+                    <div class="flex flex-wrap items-center gap-2">
+                        <div class="inline-flex bg-slate-100 p-1 rounded-xl border border-slate-200">
+                            <button type="button" id="btn-ext-sub-list" onclick="switchExternalSubTab('list')" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-white text-amber-700 shadow-xs transition-all">
+                                <i class="fa-solid fa-list-check mr-1"></i> Daftar Permintaan (<span id="ext-sub-list-count">0</span>)
+                            </button>
+                            <button type="button" id="btn-ext-sub-ledger" onclick="switchExternalSubTab('ledger')" class="px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-800 transition-all">
+                                <i class="fa-solid fa-book mr-1 text-indigo-600"></i> Jurnal Mutasi (<span id="ext-ledger-count-badge">0</span>)
+                            </button>
+                        </div>
+                        <button onclick="openExternalRequestModal()" class="bg-amber-600 hover:bg-amber-700 text-white font-bold text-xs px-3.5 py-2 rounded-xl shadow-xs">
+                            <i class="fa-solid fa-plus mr-1"></i> Buat Permintaan
+                        </button>
                     </div>
-                    <div class="overflow-x-auto">
-                        <table class="w-full text-left text-sm">
-                            <thead class="bg-indigo-50 text-slate-600 uppercase text-[11px] border-b border-slate-200">
-                                <tr><th class="p-3">Waktu</th><th class="p-3">REF / SPK</th><th class="p-3">Jenis Mutasi</th><th class="p-3">Barang</th><th class="p-3">Qty</th><th class="p-3">Status</th><th class="p-3">Oleh</th><th class="p-3">Dokumen</th></tr>
+                </div>
+
+                <!-- PANEL 1: DAFTAR PERMINTAAN LUAR STOK -->
+                <div id="ext-panel-list">
+                    <div class="flex flex-wrap items-center justify-between gap-2 mb-2.5">
+                        <div id="ext-tab-summary-pills" class="flex flex-wrap items-center gap-1.5 text-[11px] font-bold"></div>
+                        <div class="flex items-center gap-1.5">
+                            <button onclick="exportExternalCSV()" class="bg-emerald-700 hover:bg-emerald-800 text-white text-[11px] font-bold px-2.5 py-1.5 rounded-lg"><i class="fa-solid fa-file-excel mr-1"></i> Excel</button>
+                            <button onclick="exportExternalPDF()" class="bg-rose-600 hover:bg-rose-700 text-white text-[11px] font-bold px-2.5 py-1.5 rounded-lg"><i class="fa-solid fa-file-pdf mr-1"></i> PDF</button>
+                        </div>
+                    </div>
+
+                    <div class="flex flex-wrap gap-2 items-center mb-2.5 p-2 bg-slate-50 rounded-xl border border-slate-200/90">
+                        <div class="relative flex-1 min-w-[200px]">
+                            <i class="fa-solid fa-magnifying-glass absolute left-3 top-2 text-slate-400 text-xs"></i>
+                            <input id="external-search" type="text" placeholder="Cari REF ID, peminta, departemen, barang..." class="w-full bg-white border border-slate-300 rounded-lg pl-8 pr-3 py-1.5 text-xs focus:ring-2 focus:ring-amber-500" oninput="renderExternalRequestsTable()">
+                        </div>
+                        <select id="external-status-filter" class="bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs font-medium" onchange="renderExternalRequestsTable()">
+                            <option value="">Semua Status</option><option value="PENDING">Pending</option><option value="APPROVED">Disetujui</option><option value="PROCESS">Diproses</option><option value="ORDERED">Dipesan</option><option value="RECEIVED">Diterima</option><option value="REJECTED">Ditolak</option><option value="CANCELLED">Dibatalkan</option>
+                        </select>
+                        <select id="external-dept-filter" class="bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs font-medium" onchange="renderExternalRequestsTable()">
+                            <option value="">Semua Departemen</option>
+                        </select>
+                        <input id="external-date-from" type="date" class="bg-white border border-slate-300 rounded-lg px-2 py-1.5 text-xs" onchange="renderExternalRequestsTable()" title="Dari Tanggal">
+                        <input id="external-date-to" type="date" class="bg-white border border-slate-300 rounded-lg px-2 py-1.5 text-xs" onchange="renderExternalRequestsTable()" title="Sampai Tanggal">
+                        <button onclick="resetExternalFilters()" class="bg-slate-600 hover:bg-slate-700 text-white text-xs px-2.5 py-1.5 rounded-lg"><i class="fa-solid fa-rotate-left mr-1"></i> Reset</button>
+                    </div>
+
+                    <div class="overflow-x-auto overflow-y-auto max-h-[390px] rounded-xl border border-slate-200">
+                        <table class="w-full text-left text-xs">
+                            <thead class="bg-slate-100 text-slate-700 uppercase text-[11px] border-b border-slate-200 sticky top-0 z-10">
+                                <tr>
+                                    <th class="p-2.5">REF ID</th>
+                                    <th class="p-2.5">Peminta / Dept</th>
+                                    <th class="p-2.5">Barang &amp; Qty</th>
+                                    <th class="p-2.5">Keperluan</th>
+                                    <th class="p-2.5 text-center">Status</th>
+                                    <th class="p-2.5 text-center">Estimate</th>
+                                    <th class="p-2.5 text-center">Aksi</th>
+                                </tr>
                             </thead>
-                            <tbody id="external-ledger-table-body" class="divide-y divide-slate-100"><tr><td colspan="8" class="p-4 text-center text-slate-400">Belum ada jurnal luar stok.</td></tr></tbody>
+                            <tbody id="external-requests-table-body" class="divide-y divide-slate-100"><tr><td colspan="7" class="p-6 text-center text-slate-400">Belum ada permintaan barang di luar stok.</td></tr></tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <!-- PANEL 2: JURNAL MUTASI LUAR STOK (DI-TOGGLE SEHINGGA HALAMAN TETAP RINGKAS) -->
+                <div id="ext-panel-ledger" class="hidden">
+                    <div class="flex items-center justify-between mb-2">
+                        <p class="text-xs text-slate-500">Riwayat otomatis setiap pengajuan dibuat, ACC/perubahan status, penetapan estimate waktu, dan pembatalan.</p>
+                        <button type="button" onclick="switchExternalSubTab('list')" class="text-xs font-bold text-amber-700 hover:underline">← Kembali ke Daftar Permintaan</button>
+                    </div>
+                    <div class="overflow-x-auto overflow-y-auto max-h-[410px] rounded-xl border border-slate-200">
+                        <table class="w-full text-left text-xs">
+                            <thead class="bg-indigo-50 text-slate-700 uppercase text-[11px] border-b border-slate-200 sticky top-0 z-10">
+                                <tr><th class="p-2.5">Waktu</th><th class="p-2.5">REF / SPK</th><th class="p-2.5">Jenis Mutasi</th><th class="p-2.5">Barang</th><th class="p-2.5">Qty</th><th class="p-2.5">Status</th><th class="p-2.5">Oleh</th></tr>
+                            </thead>
+                            <tbody id="external-ledger-table-body" class="divide-y divide-slate-100"><tr><td colspan="7" class="p-6 text-center text-slate-400">Belum ada jurnal luar stok.</td></tr></tbody>
                         </table>
                     </div>
                 </div>
@@ -1414,6 +1491,7 @@ body::after{
 
         let chartDept = null;
         let chartStatus = null;
+        let chartTop10 = null;
         let isCloudSynced = false;
         let sbRealtimeChannel = null;
         let soundNotifEnabled = localStorage.getItem('gel_sound_notif') !== 'false';
@@ -2496,7 +2574,7 @@ body::after{
                         externalRequestsList = externalRequestsList.filter(r => r.id !== payload.old.id);
                     }
                     localStorage.setItem('gel_external_requests_list', JSON.stringify(externalRequestsList));
-                    if (!document.getElementById('tab-external')?.classList.contains('hidden')) {
+                            if (!document.getElementById('tab-external')?.classList.contains('hidden')) {
                         renderExternalRequestsTable();
                         renderExternalLedgerTable();
                     }
@@ -2623,13 +2701,53 @@ body::after{
                 });
             }
 
+            filterRequestItemDropdown(false);
+        }
+
+        function filterRequestItemDropdown(autoSelectFirst = false) {
             const itemSelect = document.getElementById('req-item-code');
-            if (itemSelect && masterItems) {
-                itemSelect.innerHTML = '<option value="">-- Pilih Barang --</option>';
-                masterItems.forEach(i => {
-                    itemSelect.innerHTML += `<option value="${i.code}">${i.code} - ${i.name} (Stok Fisik: ${i.stokFisik} ${i.unit})</option>`;
-                });
+            const searchInput = document.getElementById('req-item-search');
+            const clearBtn = document.getElementById('btn-clear-item-search');
+            if (!itemSelect || !masterItems) return;
+
+            const keyword = (searchInput ? searchInput.value : '').trim().toLowerCase();
+            if (clearBtn) clearBtn.classList.toggle('hidden', !keyword);
+
+            const prevVal = itemSelect.value;
+            const filtered = keyword
+                ? masterItems.filter(i =>
+                    String(i.code || '').toLowerCase().includes(keyword) ||
+                    String(i.name || '').toLowerCase().includes(keyword)
+                  )
+                : masterItems;
+
+            if (filtered.length === 0) {
+                itemSelect.innerHTML = `<option value="">-- Barang "${escapeHtml(searchInput.value.trim())}" tidak ditemukan --</option>`;
+                updateItemStockInfo();
+                return;
             }
+
+            const optionsHtml = [
+                `<option value="">-- ${keyword ? `Ditemukan ${filtered.length} Barang` : 'Pilih Barang'} --</option>`,
+                ...filtered.map(i => `<option value="${i.code}">${i.code} - ${i.name} (Stok Fisik: ${i.stokFisik} ${i.unit})</option>`)
+            ].join('');
+            itemSelect.innerHTML = optionsHtml;
+
+            if (autoSelectFirst && keyword) {
+                itemSelect.value = filtered[0].code;
+            } else if (prevVal && filtered.some(i => i.code === prevVal)) {
+                itemSelect.value = prevVal;
+            }
+            updateItemStockInfo();
+        }
+
+        function clearRequestItemSearch() {
+            const searchInput = document.getElementById('req-item-search');
+            if (searchInput) {
+                searchInput.value = '';
+                searchInput.focus();
+            }
+            filterRequestItemDropdown(false);
         }
 
         function initFilterYears() {
@@ -3079,12 +3197,20 @@ body::after{
             return j;
         }
         function renderExternalLedgerTable() {
-            const tbody=document.getElementById('external-ledger-table-body'); if(!tbody)return;
+            const tbody=document.getElementById('external-ledger-table-body');
+            const countBadge=document.getElementById('ext-ledger-count-badge');
             const rows=[]; externalRequestsList.forEach(req=>getExternalJournal(req).forEach(j=>rows.push({...j,request:req})));
             rows.sort((a,b)=>String(b.timestamp||'').localeCompare(String(a.timestamp||'')));
-            if(!rows.length){tbody.innerHTML='<tr><td colspan="8" class="p-4 text-center text-slate-400">Belum ada jurnal luar stok.</td></tr>';return;}
+            if(countBadge) countBadge.textContent = rows.length;
+            if(!tbody)return;
+            if(!rows.length){tbody.innerHTML='<tr><td colspan="7" class="p-4 text-center text-slate-400">Belum ada jurnal luar stok.</td></tr>';return;}
             const tl={REQUEST_CREATED:'Permintaan dibuat',STATUS_CHANGE:'Perubahan status',ESTIMATE_SET:'Estimate ditentukan',CANCELLED:'Permintaan dibatalkan'};
-            tbody.innerHTML=rows.map(j=>{const r=j.request||{};const sl=({PENDING:'Pending',APPROVED:'Disetujui',PROCESS:'Diproses',ORDERED:'Dipesan',RECEIVED:'Diterima',REJECTED:'Ditolak',CANCELLED:'Dibatalkan'}[j.status]||j.status||'-');const db='<span class="text-xs text-slate-400">-</span>';return `<tr class="hover:bg-slate-50"><td class="p-3 text-xs text-slate-500">${escapeHtml(j.timestamp?new Date(j.timestamp).toLocaleString('id-ID'):'-')}</td><td class="p-3 font-mono text-xs font-bold text-amber-700">${escapeHtml(j.ref||r.id||'-')}<br><span class="text-[10px] text-slate-500">${escapeHtml(j.spkNo||r.spkNo||'-')}</span></td><td class="p-3 text-xs"><b>${escapeHtml(tl[j.type]||j.type||'-')}</b><br><span class="text-slate-500">${escapeHtml(j.detail||'')}</span></td><td class="p-3">${escapeHtml(j.itemName||r.itemName||'-')}</td><td class="p-3 font-bold">${escapeHtml(String(j.qty||r.qty||0))} ${escapeHtml(j.unit||r.unit||'')}</td><td class="p-3"><span class="text-[11px] font-bold px-2 py-1 rounded-full bg-slate-100 text-slate-700">${escapeHtml(sl)}</span></td><td class="p-3 text-xs font-semibold text-slate-600">${escapeHtml(j.actor||'-')}</td><td class="p-3 text-center">${db}</td></tr>`;}).join('');
+            const slMap={PENDING:'Pending',APPROVED:'Disetujui',PROCESS:'Diproses',ORDERED:'Dipesan',RECEIVED:'Diterima',REJECTED:'Ditolak',CANCELLED:'Dibatalkan'};
+            tbody.innerHTML=rows.slice(0, 100).map(j=>{
+                const r=j.request||{};
+                const sl=slMap[j.status]||j.status||'-';
+                return `<tr class="hover:bg-slate-50"><td class="p-2 text-[11px] text-slate-500 whitespace-nowrap">${escapeHtml(j.timestamp?new Date(j.timestamp).toLocaleString('id-ID'):'-')}</td><td class="p-2 font-mono text-[11px] font-bold text-amber-700 whitespace-nowrap">${escapeHtml(j.ref||r.id||'-')}</td><td class="p-2 text-[11px]"><b>${escapeHtml(tl[j.type]||j.type||'-')}</b> <span class="text-slate-500">• ${escapeHtml(j.detail||'')}</span></td><td class="p-2 font-medium">${escapeHtml(j.itemName||r.itemName||'-')}</td><td class="p-2 font-bold whitespace-nowrap">${escapeHtml(String(j.qty||r.qty||0))} ${escapeHtml(j.unit||r.unit||'')}</td><td class="p-2"><span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-700">${escapeHtml(sl)}</span></td><td class="p-2 text-[11px] font-semibold text-slate-600">${escapeHtml(j.actor||'-')}</td></tr>`;
+            }).join('');
         }
         async function updateExternalRequestStatus(reqId,newStatus){
             if(!canExecuteExternal()){ Toast.fire({icon:'warning',title:'Akses ditolak'}); return; }
@@ -3239,19 +3365,65 @@ body::after{
         }
         function sendExternalWhatsApp(reqId){openExternalWhatsApp(externalRequestsList.find(x=>x.firestoreDocId===reqId));}
 
+        function switchExternalSubTab(sub){
+            const listPanel=document.getElementById('ext-panel-list');
+            const ledgerPanel=document.getElementById('ext-panel-ledger');
+            const btnList=document.getElementById('btn-ext-sub-list');
+            const btnLedger=document.getElementById('btn-ext-sub-ledger');
+            if(!listPanel || !ledgerPanel) return;
+            if(sub==='ledger'){
+                listPanel.classList.add('hidden');
+                ledgerPanel.classList.remove('hidden');
+                if(btnLedger) btnLedger.className='px-3 py-1.5 rounded-lg text-xs font-bold bg-white text-indigo-700 shadow-xs transition-all';
+                if(btnList) btnList.className='px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-800 transition-all';
+                renderExternalLedgerTable();
+            } else {
+                ledgerPanel.classList.add('hidden');
+                listPanel.classList.remove('hidden');
+                if(btnList) btnList.className='px-3 py-1.5 rounded-lg text-xs font-bold bg-white text-amber-700 shadow-xs transition-all';
+                if(btnLedger) btnLedger.className='px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-800 transition-all';
+            }
+        }
+
+        function quickFilterExternalStatus(st){
+            switchExternalSubTab('list');
+            const el=document.getElementById('external-status-filter');
+            if(el){ el.value=st; renderExternalRequestsTable(); }
+        }
+
         function renderExternalRequestsTable(){
-            const tbody=document.getElementById('external-requests-table-body');if(!tbody)return; populateExternalDepartmentFilter(); const canExecute=canExecuteExternal(); const visible=getFilteredExternalRequests();
-            if(!visible.length){tbody.innerHTML='<tr><td colspan="7" class="p-4 text-center text-slate-400">Tidak ada permintaan sesuai filter.</td></tr>';return;}
-            const badge=s=>({PENDING:'bg-amber-100 text-amber-800',PROCESS:'bg-blue-100 text-blue-800',ORDERED:'bg-purple-100 text-purple-800',RECEIVED:'bg-emerald-100 text-emerald-800',REJECTED:'bg-rose-100 text-rose-800',CANCELLED:'bg-slate-200 text-slate-700'}[s]||'bg-slate-100 text-slate-700'); const label=s=>({PENDING:'Pending',PROCESS:'Diproses',ORDERED:'Dipesan',RECEIVED:'Diterima',REJECTED:'Ditolak',CANCELLED:'Dibatalkan'}[s]||s);
+            const tbody=document.getElementById('external-requests-table-body');
+            const pillsEl=document.getElementById('ext-tab-summary-pills');
+            const subCountEl=document.getElementById('ext-sub-list-count');
+            const tot=externalRequestsList.length;
+            if(subCountEl) subCountEl.textContent=tot;
+            if(pillsEl){
+                const pend=externalRequestsList.filter(r=>r.status==='PENDING').length;
+                const proc=externalRequestsList.filter(r=>['APPROVED','PROCESS','ORDERED'].includes(r.status)).length;
+                const done=externalRequestsList.filter(r=>r.status==='RECEIVED').length;
+                pillsEl.innerHTML=`
+                    <button type="button" onclick="quickFilterExternalStatus('')" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 transition">Semua: ${tot}</button>
+                    <button type="button" onclick="quickFilterExternalStatus('PENDING')" class="px-2.5 py-1 rounded-lg bg-amber-100 hover:bg-amber-200 text-amber-800 transition">Pending: ${pend}</button>
+                    <button type="button" onclick="quickFilterExternalStatus('PROCESS')" class="px-2.5 py-1 rounded-lg bg-blue-100 hover:bg-blue-200 text-blue-800 transition">Proses/Pesan: ${proc}</button>
+                    <button type="button" onclick="quickFilterExternalStatus('RECEIVED')" class="px-2.5 py-1 rounded-lg bg-emerald-100 hover:bg-emerald-200 text-emerald-800 transition">Diterima: ${done}</button>
+                `;
+            }
+            if(!tbody)return;
+            populateExternalDepartmentFilter();
+            const canExecute=canExecuteExternal();
+            const visible=getFilteredExternalRequests();
+            if(!visible.length){tbody.innerHTML='<tr><td colspan="7" class="p-6 text-center text-slate-400">Tidak ada permintaan sesuai filter.</td></tr>';return;}
+            const badge=s=>({PENDING:'bg-amber-100 text-amber-800 ring-1 ring-amber-300',APPROVED:'bg-sky-100 text-sky-800 ring-1 ring-sky-300',PROCESS:'bg-blue-100 text-blue-800 ring-1 ring-blue-300',ORDERED:'bg-purple-100 text-purple-800 ring-1 ring-purple-300',RECEIVED:'bg-emerald-100 text-emerald-800 ring-1 ring-emerald-300',REJECTED:'bg-rose-100 text-rose-800',CANCELLED:'bg-slate-200 text-slate-700'}[s]||'bg-slate-100 text-slate-700');
+            const label=s=>({PENDING:'Pending',APPROVED:'Disetujui',PROCESS:'Diproses',ORDERED:'Dipesan',RECEIVED:'Diterima',REJECTED:'Ditolak',CANCELLED:'Dibatalkan'}[s]||s);
             tbody.innerHTML=visible.map(r=>{
                 let actions='';
                 if(canExecute){
                     const next={PENDING:['APPROVED','REJECTED'],APPROVED:['PROCESS','REJECTED'],PROCESS:['ORDERED','REJECTED'],ORDERED:['RECEIVED']}[r.status]||[];
-                    actions=next.map(st=>`<button onclick="updateExternalRequestStatus('${r.firestoreDocId}','${st}')" class="${st==='REJECTED'?'bg-rose-600 hover:bg-rose-700':'bg-blue-600 hover:bg-blue-700'} text-white text-[11px] px-2 py-1 rounded shadow">${label(st)}</button>`).join(' ');
-                    actions+=`<button onclick="setExternalEstimate('${r.firestoreDocId}')" class="bg-sky-600 hover:bg-sky-700 text-white text-[11px] px-2 py-1 rounded shadow">Estimate</button>`;
-                    actions+=`<button onclick="deleteExternalRequest('${r.firestoreDocId}')" class="bg-rose-700 hover:bg-rose-800 text-white text-[11px] px-2 py-1 rounded shadow">Delete</button>`;
-                } else if(r.status==='PENDING'&&r.ownerUid===getCurrentActorUid()){actions=`<button onclick="cancelExternalRequest('${r.firestoreDocId}')" class="bg-rose-600 hover:bg-rose-700 text-white text-[11px] px-2 py-1 rounded shadow">Cancel</button>`;}
-                return `<tr class="hover:bg-slate-50"><td class="p-3 font-mono font-bold text-amber-700">${escapeHtml(r.id)}<br><span class="text-[10px] text-slate-500 font-semibold">${escapeHtml(r.spkNo||'SPK-'+r.id)}</span><br><span class="text-[10px] text-slate-400 font-normal">${escapeHtml(r.date||'')} ${escapeHtml(r.time||'')}</span></td><td class="p-3"><strong>${escapeHtml(r.name||'-')}</strong><br><span class="text-xs text-slate-500">${escapeHtml(r.dept||'-')} ${r.floor?'('+escapeHtml(r.floor)+')':''}</span></td><td class="p-3"><strong>${escapeHtml(r.itemName)}</strong><br><span class="text-xs text-amber-700 font-bold">${escapeHtml(r.qty)} ${escapeHtml(r.unit)}</span>${(r.photoDataUrl || r.photoName)?'<br><span class="text-[10px] text-emerald-600 font-semibold">📷 Foto tersedia</span>':''}</td><td class="p-3 text-xs text-slate-600 max-w-xs"><b>${escapeHtml(r.subject||'-')}</b><br>${escapeHtml(r.reason||'-')}</td><td class="p-3 text-center"><span class="${badge(r.status)} text-xs px-2.5 py-1 rounded-full font-bold">${label(r.status)}</span></td><td class="p-3 text-center">${formatEstimate(r)}</td><td class="p-3 text-center"><div class="flex flex-wrap justify-center gap-1">${(r.photoDataUrl || r.photoName)?`<button onclick="downloadExternalPhoto('${r.firestoreDocId}')" class="bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] px-2 py-1 rounded shadow">Foto</button>`:''}<button onclick="downloadExternalSPK('${r.firestoreDocId}')" class="bg-slate-700 hover:bg-slate-800 text-white text-[11px] px-2 py-1 rounded shadow">SPK PDF</button>${r.wa?`<button onclick="sendExternalWhatsApp('${r.firestoreDocId}')" class="bg-green-600 hover:bg-green-700 text-white text-[11px] px-2 py-1 rounded shadow">WA Update</button>`:''}${actions||'<span class="text-xs text-slate-400">Lihat saja</span>'}</div></td></tr>`;
+                    actions=next.map(st=>`<button onclick="updateExternalRequestStatus('${r.firestoreDocId}','${st}')" class="${st==='REJECTED'?'bg-rose-600 hover:bg-rose-700':'bg-blue-600 hover:bg-blue-700'} text-white text-[10px] font-semibold px-2 py-1 rounded">${label(st)}</button>`).join(' ');
+                    actions+=` <button onclick="setExternalEstimate('${r.firestoreDocId}')" class="bg-sky-600 hover:bg-sky-700 text-white text-[10px] font-semibold px-2 py-1 rounded" title="Atur Estimate">Est</button>`;
+                    actions+=` <button onclick="deleteExternalRequest('${r.firestoreDocId}')" class="bg-rose-700 hover:bg-rose-800 text-white text-[10px] px-2 py-1 rounded" title="Hapus"><i class="fa-solid fa-trash"></i></button>`;
+                } else if(r.status==='PENDING'&&r.ownerUid===getCurrentActorUid()){actions=`<button onclick="cancelExternalRequest('${r.firestoreDocId}')" class="bg-rose-600 hover:bg-rose-700 text-white text-[10px] px-2 py-1 rounded">Cancel</button>`;}
+                return `<tr class="hover:bg-amber-50/40 transition-colors"><td class="p-2.5 font-mono font-bold text-amber-700 whitespace-nowrap">${escapeHtml(r.id)}<div class="text-[10px] text-slate-400 font-normal">${escapeHtml(r.date||'')} • ${escapeHtml(r.time||'')}</div></td><td class="p-2.5"><div class="font-bold text-slate-800">${escapeHtml(r.name||'-')}</div><div class="text-[10px] text-slate-500">${escapeHtml(r.dept||'-')}${r.floor?' • '+escapeHtml(r.floor):''}</div></td><td class="p-2.5"><span class="font-bold text-slate-800">${escapeHtml(r.itemName)}</span> <span class="inline-block bg-amber-100 text-amber-800 text-[10px] font-extrabold px-1.5 py-0.5 rounded">${escapeHtml(r.qty)} ${escapeHtml(r.unit)}</span>${(r.photoDataUrl || r.photoName)?'<span class="ml-1 text-[10px] text-emerald-600 font-semibold" title="Ada foto">📷</span>':''}</td><td class="p-2.5 text-[11px] text-slate-600 max-w-[210px]"><div class="font-semibold text-slate-700 truncate" title="${escapeHtml(r.subject||'')}">${escapeHtml(r.subject||'-')}</div><div class="text-[10px] text-slate-400 truncate" title="${escapeHtml(r.reason||'')}">${escapeHtml(r.reason||'')}</div></td><td class="p-2.5 text-center whitespace-nowrap"><span class="${badge(r.status)} text-[10px] px-2.5 py-0.5 rounded-full font-extrabold">${label(r.status)}</span></td><td class="p-2.5 text-center text-[11px] whitespace-nowrap">${formatEstimate(r)}</td><td class="p-2.5 text-center whitespace-nowrap"><div class="inline-flex items-center gap-1">${(r.photoDataUrl || r.photoName)?`<button onclick="downloadExternalPhoto('${r.firestoreDocId}')" class="bg-emerald-600 hover:bg-emerald-700 text-white text-[10px] font-semibold px-2 py-1 rounded">Foto</button>`:''}<button onclick="downloadExternalSPK('${r.firestoreDocId}')" class="bg-slate-700 hover:bg-slate-800 text-white text-[10px] font-semibold px-2 py-1 rounded">SPK</button>${r.wa?`<button onclick="sendExternalWhatsApp('${r.firestoreDocId}')" class="bg-green-600 hover:bg-green-700 text-white text-[10px] font-semibold px-2 py-1 rounded">WA</button>`:''}${actions||''}</div></td></tr>`;
             }).join('');
         }
 
@@ -3291,6 +3463,7 @@ body::after{
             publicActivityList = requestsList;
             localStorage.setItem('gel_requests_list', JSON.stringify(requestsList));
             document.getElementById('request-form').reset();
+            filterRequestItemDropdown(false);
             document.getElementById('stock-info-label').innerText = 'Stok Tersedia: -';
             renderRequestsTable();
             renderDashboardStats();
@@ -4166,6 +4339,97 @@ body::after{
                     maintainAspectRatio: false
                 }
             });
+
+            // Top 10 ATK Terbanyak Diminta Setiap Bulan (berdasarkan Periode Aktif)
+            const top10Canvas = document.getElementById('chartTop10Atk');
+            const top10ListEl = document.getElementById('top10-atk-list');
+            const top10Badge = document.getElementById('top10-period-badge');
+            if (top10Badge) {
+                const { month, year } = getSelectedPeriod();
+                const mName = month === 'ALL' ? 'Semua Bulan' : (MONTH_NAMES_ID[month] || month);
+                top10Badge.textContent = `${mName} ${year}`;
+            }
+            if (top10Canvas) {
+                const itemMap = {};
+                dashData.forEach(r => {
+                    if (r.status === 'REJECTED' || r.status === 'CANCELLED') return;
+                    const key = r.code || r.itemName || 'Lainnya';
+                    if (!itemMap[key]) {
+                        itemMap[key] = {
+                            code: r.code || '',
+                            name: r.itemName || r.code || 'Item',
+                            unit: r.unit || 'Pcs',
+                            totalQty: 0,
+                            reqCount: 0
+                        };
+                    }
+                    itemMap[key].totalQty += Number(r.qty || 0);
+                    itemMap[key].reqCount += 1;
+                });
+
+                const top10 = Object.values(itemMap)
+                    .sort((a, b) => b.totalQty - a.totalQty || b.reqCount - a.reqCount)
+                    .slice(0, 10);
+
+                const topLabels = top10.length > 0
+                    ? top10.map(it => it.name.length > 26 ? it.name.slice(0, 26) + '…' : it.name)
+                    : ['Belum Ada Data'];
+                const topValues = top10.length > 0 ? top10.map(it => it.totalQty) : [0];
+
+                const ctxTop10 = top10Canvas.getContext('2d');
+                if (chartTop10) chartTop10.destroy();
+                chartTop10 = new Chart(ctxTop10, {
+                    type: 'bar',
+                    data: {
+                        labels: topLabels,
+                        datasets: [{
+                            label: 'Total Unit Diminta',
+                            data: topValues,
+                            backgroundColor: [
+                                'rgba(217, 119, 6, 0.88)',
+                                'rgba(245, 158, 11, 0.82)',
+                                'rgba(37, 99, 235, 0.80)',
+                                'rgba(16, 185, 129, 0.80)',
+                                'rgba(99, 102, 241, 0.78)',
+                                'rgba(234, 88, 12, 0.76)',
+                                'rgba(14, 165, 233, 0.76)',
+                                'rgba(20, 184, 166, 0.76)',
+                                'rgba(168, 85, 247, 0.74)',
+                                'rgba(100, 116, 139, 0.74)'
+                            ],
+                            borderRadius: 6
+                        }]
+                    },
+                    options: {
+                        indexAxis: 'y',
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        animation: { duration: 250 },
+                        plugins: {
+                            legend: { display: false }
+                        },
+                        scales: {
+                            x: { beginAtZero: true, ticks: { stepSize: 1 } }
+                        }
+                    }
+                });
+
+                if (top10ListEl) {
+                    if (top10.length === 0) {
+                        top10ListEl.innerHTML = '<li class="italic text-slate-400">Belum ada data permintaan pada periode ini.</li>';
+                    } else {
+                        top10ListEl.innerHTML = top10.map((it, idx) => `
+                            <li class="flex items-center justify-between gap-2 bg-white px-2.5 py-1.5 rounded-lg border border-slate-200/70">
+                                <div class="min-w-0 flex items-center gap-2">
+                                    <span class="w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-extrabold flex-shrink-0 ${idx === 0 ? 'bg-amber-500 text-white' : idx === 1 ? 'bg-slate-400 text-white' : idx === 2 ? 'bg-amber-700 text-white' : 'bg-slate-200 text-slate-700'}">${idx + 1}</span>
+                                    <span class="font-medium text-slate-700 truncate" title="${escapeHtml(it.name)}">${escapeHtml(it.name)}</span>
+                                </div>
+                                <span class="font-bold text-amber-700 whitespace-nowrap">${it.totalQty} ${escapeHtml(it.unit)}</span>
+                            </li>
+                        `).join('');
+                    }
+                }
+            }
         }
 
         function printSPK(reqId) {
