@@ -1038,6 +1038,13 @@ body::after{
                                 </button>
                             </div>
                             <p class="text-xs text-amber-700 mt-1 font-medium" id="stock-info-label">Stok Tersedia: -</p>
+                            <div id="req-item-photo-preview" class="hidden mt-2 flex items-center gap-3 p-2 bg-amber-50/60 border border-amber-200/80 rounded-xl">
+                                <img id="req-item-photo-img" src="" alt="Foto ATK" onclick="previewMasterItemPhoto(document.getElementById('req-item-code').value)" class="w-14 h-14 object-cover rounded-lg border border-amber-300 bg-white cursor-zoom-in shadow-xs flex-shrink-0">
+                                <div class="min-w-0">
+                                    <p id="req-item-photo-title" class="text-xs font-bold text-slate-800 truncate">-</p>
+                                    <p class="text-[11px] text-slate-500">Klik foto untuk memperbesar gambar barang</p>
+                                </div>
+                            </div>
                             <p id="external-stock-hint" class="hidden text-xs text-rose-600 mt-1 font-bold">Stok fisik 0. Gunakan tombol “Barang di Luar Stok” untuk mengajukan kebutuhan.</p>
                         </div>
                         <div>
@@ -1220,6 +1227,7 @@ body::after{
                         <thead class="bg-slate-50 text-slate-600 uppercase text-xs sticky top-0 z-10 border-b border-slate-200">
                             <tr>
                                 <th class="p-3">No</th>
+                                <th class="p-3">Foto</th>
                                 <th class="p-3">Kode</th>
                                 <th class="p-3">Nama Barang</th>
                                 <th class="p-3">Satuan</th>
@@ -1484,6 +1492,7 @@ body::after{
         // State Aplikasi
         let currentAuthUser = null;
         let masterItems = JSON.parse(localStorage.getItem('gel_master_items')) || initialItems;
+        let masterItemPhotos = JSON.parse(localStorage.getItem('gel_master_item_photos') || '{}');
         let requestsList = JSON.parse(localStorage.getItem('gel_requests_list')) || [];
         let publicActivityList = [];
         let externalRequestsList = JSON.parse(localStorage.getItem('gel_external_requests_list')) || [];
@@ -2512,6 +2521,7 @@ body::after{
                 window.setGelCloudStatus('Online • Supabase', true);
                 populateDropdowns();
                 renderAll();
+                loadMasterItemPhotos();
             } catch (err) {
                 console.error('Supabase fetch error:', err);
                 window.setGelCloudStatus('Gagal terhubung ke Supabase', false);
@@ -2551,6 +2561,19 @@ body::after{
                     renderRequestsTable();
                     renderDashboardStats();
                     if (!document.getElementById('tab-dashboard')?.classList.contains('hidden')) renderCharts();
+                })
+                .on('postgres_changes', { event: '*', schema: 'public', table: 'master_item_photos' }, (payload) => {
+                    if ((payload.eventType === 'INSERT' || payload.eventType === 'UPDATE') && payload.new?.code) {
+                        masterItemPhotos[payload.new.code] = payload.new.photo_data_url || '';
+                        localStorage.setItem('gel_master_item_photos', JSON.stringify(masterItemPhotos));
+                        if (!document.getElementById('tab-master')?.classList.contains('hidden')) renderMasterTable();
+                        updateItemStockInfo();
+                    } else if (payload.eventType === 'DELETE' && payload.old?.code) {
+                        delete masterItemPhotos[payload.old.code];
+                        localStorage.setItem('gel_master_item_photos', JSON.stringify(masterItemPhotos));
+                        if (!document.getElementById('tab-master')?.classList.contains('hidden')) renderMasterTable();
+                        updateItemStockInfo();
+                    }
                 })
                 .on('postgres_changes', { event: '*', schema: 'public', table: 'master_items' }, (payload) => {
                     if (payload.eventType === 'INSERT' || payload.eventType === 'UPDATE') {
@@ -2925,10 +2948,25 @@ body::after{
             const label = document.getElementById('stock-info-label');
             if (!code || !masterItems) {
                 label.innerText = 'Stok Tersedia: -';
+                document.getElementById('req-item-photo-preview')?.classList.add('hidden');
                 return;
             }
             const item = masterItems.find(i => i.code === code);
+            const photoBox = document.getElementById('req-item-photo-preview');
+            const photoImg = document.getElementById('req-item-photo-img');
+            const photoTitle = document.getElementById('req-item-photo-title');
             if (item) {
+                const photoSrc = masterItemPhotos[item.code] || item.photoUrl || '';
+                if (photoBox && photoImg && photoTitle) {
+                    if (photoSrc) {
+                        photoImg.src = photoSrc;
+                        photoTitle.textContent = `${item.code} - ${item.name}`;
+                        photoBox.classList.remove('hidden');
+                    } else {
+                        photoBox.classList.add('hidden');
+                        photoImg.src = '';
+                    }
+                }
                 label.innerText = `Stok Fisik Tersedia: ${item.stokFisik} ${item.unit}`;
                 const hint = document.getElementById('external-stock-hint');
                 if (hint) hint.classList.toggle('hidden', Number(item.stokFisik) > 0);
@@ -3788,6 +3826,127 @@ body::after{
             tbody.innerHTML = reqRowsHtml.join('');
         }
 
+        async function compressMasterItemPhoto(file) {
+            if (!file) return '';
+            if (!file.type.startsWith('image/')) throw new Error('File harus berupa gambar/foto.');
+            if (file.size > 10 * 1024 * 1024) throw new Error('Ukuran file maksimal 10 MB.');
+            const bitmap = await createImageBitmap(file);
+            const maxSide = 380;
+            const scale = Math.min(1, maxSide / Math.max(bitmap.width, bitmap.height));
+            const canvas = document.createElement('canvas');
+            canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+            canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+            const ctx = canvas.getContext('2d');
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+            bitmap.close();
+            return canvas.toDataURL('image/jpeg', 0.74);
+        }
+
+        async function loadMasterItemPhotos() {
+            if (!window.sb) return;
+            try {
+                const { data, error } = await window.sb.from('master_item_photos').select('code,photo_data_url');
+                if (!error && Array.isArray(data)) {
+                    const map = {};
+                    data.forEach(r => { if (r.code && r.photo_data_url) map[r.code] = r.photo_data_url; });
+                    masterItemPhotos = map;
+                    localStorage.setItem('gel_master_item_photos', JSON.stringify(masterItemPhotos));
+                    if (!document.getElementById('tab-master')?.classList.contains('hidden')) renderMasterTable();
+                    updateItemStockInfo();
+                }
+            } catch (e) {}
+        }
+
+        function previewMasterItemPhoto(code) {
+            const item = masterItems.find(i => i.code === code);
+            const src = masterItemPhotos[code] || item?.photoUrl || '';
+            if (!src) return;
+            Swal.fire({
+                title: item ? `${item.code} - ${item.name}` : code,
+                text: item ? `Stok Fisik Tersedia: ${item.stokFisik} ${item.unit}` : '',
+                imageUrl: src,
+                imageAlt: item ? item.name : code,
+                imageWidth: 340,
+                confirmButtonText: 'Tutup',
+                confirmButtonColor: '#d97706'
+            });
+        }
+
+        async function uploadMasterItemPhotoModal(code) {
+            if (!isManagementUser()) {
+                Swal.fire('Akses Ditolak', 'Hanya 5 pengelola terdaftar yang dapat menambah atau mengubah foto ATK.', 'warning');
+                return;
+            }
+            const item = masterItems.find(i => i.code === code);
+            if (!item) return;
+            const existingSrc = masterItemPhotos[code] || '';
+
+            const res = await Swal.fire({
+                title: `Foto Barang: ${item.code}`,
+                html: `
+                    <p class="text-xs font-bold text-slate-700 mb-2">${escapeHtml(item.name)}</p>
+                    ${existingSrc ? `<img id="swal-photo-prev" src="${existingSrc}" class="w-32 h-32 object-cover rounded-xl mx-auto mb-3 border border-slate-300 shadow-xs">` : `<div id="swal-photo-placeholder" class="w-32 h-32 rounded-xl mx-auto mb-3 border-2 border-dashed border-slate-300 flex items-center justify-center text-slate-400 text-xs">Belum ada foto</div>`}
+                    <input type="file" id="swal-master-photo-file" accept="image/*" class="block w-full text-xs text-slate-600 border border-slate-300 rounded-lg p-2">
+                    <p class="text-[11px] text-slate-400 mt-1.5">Foto otomatis dikompresi ringan (±20 KB) agar website tetap super cepat.</p>
+                `,
+                showCancelButton: true,
+                showDenyButton: !!existingSrc,
+                confirmButtonText: 'Simpan Foto',
+                denyButtonText: 'Hapus Foto',
+                cancelButtonText: 'Batal',
+                confirmButtonColor: '#d97706',
+                preConfirm: async () => {
+                    const file = document.getElementById('swal-master-photo-file')?.files?.[0];
+                    if (!file) {
+                        Swal.showValidationMessage('Pilih file foto terlebih dahulu.');
+                        return false;
+                    }
+                    try {
+                        return await compressMasterItemPhoto(file);
+                    } catch (err) {
+                        Swal.showValidationMessage(err.message || 'Foto tidak valid.');
+                        return false;
+                    }
+                }
+            });
+
+            if (res.isDenied) {
+                delete masterItemPhotos[code];
+                localStorage.setItem('gel_master_item_photos', JSON.stringify(masterItemPhotos));
+                renderMasterTable();
+                updateItemStockInfo();
+                if (window.sb) {
+                    await window.sb.from('master_item_photos').delete().eq('code', code);
+                }
+                Toast.fire({ icon: 'info', title: 'Foto dihapus' });
+                return;
+            }
+
+            if (!res.isConfirmed || !res.value) return;
+            const compressedDataUrl = res.value;
+            masterItemPhotos[code] = compressedDataUrl;
+            localStorage.setItem('gel_master_item_photos', JSON.stringify(masterItemPhotos));
+            renderMasterTable();
+            updateItemStockInfo();
+            Toast.fire({ icon: 'success', title: `Foto ${item.code} tersimpan` });
+
+            if (window.sb) {
+                try {
+                    const { error } = await window.sb.from('master_item_photos').upsert({
+                        code,
+                        photo_data_url: compressedDataUrl,
+                        updated_by: currentAuthUser?.name || 'Pengelola',
+                        updated_at: new Date().toISOString()
+                    }, { onConflict: 'code' });
+                    if (error) throw error;
+                } catch (err) {
+                    console.warn('Cloud photo sync notice:', err.message);
+                }
+            }
+        }
+
         function renderMasterTable() {
             const tbody = document.getElementById('master-table-body');
             const searchElem = document.getElementById('search-master');
@@ -3822,10 +3981,27 @@ body::after{
                 if (item.stokFisik <= 0) stockWarning = 'text-rose-600 font-bold';
                 else if (item.stokFisik <= 3) stockWarning = 'text-amber-600 font-bold';
 
-                let actionBtns = '-';
+                const photoSrc = masterItemPhotos[item.code] || item.photoUrl || '';
+                const canEditPhoto = isManagementUser();
+                const photoCell = photoSrc
+                    ? `<div class="relative inline-block group">
+                           <img src="${photoSrc}" alt="${escapeHtml(item.name)}" loading="lazy" onclick="previewMasterItemPhoto('${item.code}')" class="w-10 h-10 object-cover rounded-lg border border-slate-300 bg-white cursor-zoom-in shadow-2xs">
+                           ${canEditPhoto ? `<button type="button" onclick="uploadMasterItemPhotoModal('${item.code}')" class="absolute -bottom-1 -right-1 bg-amber-600 hover:bg-amber-700 text-white w-4 h-4 rounded-full text-[9px] flex items-center justify-center shadow" title="Ganti Foto"><i class="fa-solid fa-camera"></i></button>` : ''}
+                       </div>`
+                    : (canEditPhoto
+                        ? `<button type="button" onclick="uploadMasterItemPhotoModal('${item.code}')" class="w-10 h-10 rounded-lg border border-dashed border-amber-400 bg-amber-50/70 hover:bg-amber-100 text-amber-700 flex flex-col items-center justify-center text-[9px] font-bold transition" title="Upload Foto Barang">
+                               <i class="fa-solid fa-camera text-xs"></i>
+                               <span>Foto</span>
+                           </button>`
+                        : `<div class="w-10 h-10 rounded-lg bg-slate-100 text-slate-300 flex items-center justify-center text-xs"><i class="fa-regular fa-image"></i></div>`);
+
+                let actionBtns = canEditPhoto
+                    ? `<button onclick="uploadMasterItemPhotoModal('${item.code}')" class="bg-indigo-600 hover:bg-indigo-700 text-white text-xs px-2 py-1 rounded" title="Upload / Edit Foto"><i class="fa-solid fa-camera"></i></button>`
+                    : '-';
                 if (canOperateUser()) {
                     actionBtns = `
                         <div class="flex items-center justify-center space-x-1">
+                            <button onclick="uploadMasterItemPhotoModal('${item.code}')" class="bg-indigo-600 hover:bg-indigo-700 text-white text-xs px-2 py-1 rounded" title="Upload / Edit Foto Barang"><i class="fa-solid fa-camera"></i></button>
                             <button onclick="addSingleStockInModal('${item.code}')" class="bg-blue-600 hover:bg-blue-700 text-white text-xs px-2 py-1 rounded" title="Tambah Barang Masuk">+ Masuk</button>
                             <button onclick="editStockInOutModal('${item.code}')" class="bg-amber-600 hover:bg-amber-700 text-white text-xs px-2 py-1 rounded" title="Edit Masuk / Keluar"><i class="fa-solid fa-arrows-left-right"></i></button>
                             <button onclick="editStockFisikModal('${item.code}')" class="bg-slate-700 hover:bg-slate-800 text-white text-xs px-2 py-1 rounded" title="Stok Opname / Edit Fisik"><i class="fa-solid fa-pen"></i></button>
@@ -3836,6 +4012,7 @@ body::after{
                 return `
                     <tr class="hover:bg-slate-50">
                         <td class="p-3">${index + 1}</td>
+                        <td class="p-2.5">${photoCell}</td>
                         <td class="p-3 font-mono font-bold text-amber-700">${item.code}</td>
                         <td class="p-3 font-medium">${item.name}</td>
                         <td class="p-3">${item.unit}</td>
