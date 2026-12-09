@@ -906,7 +906,7 @@ body::after{
                         </h3>
                         <p class="text-xs text-slate-500 mb-4">Grafik otomatis menyesuaikan dengan data permintaan masuk.</p>
                     </div>
-                    <div class="h-52 relative flex items-center justify-center">
+                    <div class="h-64 relative flex items-center justify-center">
                         <canvas id="chartDeptUsage"></canvas>
                     </div>
                 </div>
@@ -4643,11 +4643,14 @@ body::after{
             const deptCounts = {};
             const dashData = getPeriodFilteredRequests();
             dashData.forEach(r => {
-                deptCounts[r.dept] = (deptCounts[r.dept] || 0) + 1;
+                const dName = (r.dept || '').trim() || 'LAINNYA';
+                deptCounts[dName] = (deptCounts[dName] || 0) + 1;
             });
 
-            const deptLabels = Object.keys(deptCounts);
-            const deptData = Object.values(deptCounts);
+            // Urutkan dari departemen terbanyak agar Top Departemen langsung terlihat jelas
+            const sortedDepts = Object.entries(deptCounts).sort((a, b) => b[1] - a[1]);
+            const deptLabels = sortedDepts.map(x => x[0]);
+            const deptData = sortedDepts.map(x => x[1]);
 
             const ctxDept = chartDeptCanvas.getContext('2d');
             if (chartDept) chartDept.destroy();
@@ -4658,7 +4661,7 @@ body::after{
                     datasets: [{
                         label: 'Jumlah Permintaan ATK',
                         data: deptData.length > 0 ? deptData : [0],
-                        backgroundColor: 'rgba(217, 119, 6, 0.75)',
+                        backgroundColor: 'rgba(217, 119, 6, 0.78)',
                         borderColor: 'rgb(217, 119, 6)',
                         borderWidth: 1,
                         borderRadius: 6
@@ -4667,7 +4670,22 @@ body::after{
                 options: {
                     responsive: true,
                     maintainAspectRatio: false,
-                    scales: { y: { beginAtZero: true, ticks: { stepSize: 1 } } }
+                    animation: { duration: 250 },
+                    scales: {
+                        x: {
+                            ticks: {
+                                autoSkip: false,
+                                maxRotation: 50,
+                                minRotation: 35,
+                                font: { size: 10, weight: '600' },
+                                callback: function(val) {
+                                    const lbl = this.getLabelForValue(val) || '';
+                                    return lbl.length > 16 ? lbl.slice(0, 15) + '…' : lbl;
+                                }
+                            }
+                        },
+                        y: { beginAtZero: true, ticks: { stepSize: 1 } }
+                    }
                 }
             });
 
